@@ -17,7 +17,7 @@ func _on_connection_established(_id: int):
 
 func _on_connect_pressed():
 	var peer = WebSocketMultiplayerPeer.new()
-	print(peer.create_client("ws://127.0.0.1:%d" % Game.PORT))
+	print(peer.create_client(Game.IP_ADDRESS + ":" + str(Game.PORT)))
 	#peer.create_client("localhost", Game.PORT)
 	multiplayer.multiplayer_peer = peer
 	peer.connect(&"peer_connected", _on_connection_established.bind())

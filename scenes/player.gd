@@ -4,6 +4,9 @@ const GRAVITY = 30.0
 const SPEED = 15.0
 const JUMP_VELOCITY = 10.0
 
+@export var sync_pos = Vector3(0,0,0)
+@export var sync_rot = Vector3(0,0,0)
+
 @export var peer_name : String : 
 	set(value):
 		peer_name = value
@@ -32,25 +35,30 @@ func _process(_delta):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE
 
 func _physics_process(delta):
-	# Add the gravity.
-	if not is_on_floor():
-		velocity.y -= GRAVITY * delta
+	if $Synchronizer.get_multiplayer_authority() == multiplayer.get_unique_id():
+		# Add the gravity.
+		if not is_on_floor():
+			velocity.y -= GRAVITY * delta
 
-	# Handle Jump.
-	if Input.is_action_just_pressed("move_jump") and is_on_floor():
-		velocity.y = JUMP_VELOCITY
+		# Handle Jump.
+		if Input.is_action_just_pressed("move_jump") and is_on_floor():
+			velocity.y = JUMP_VELOCITY
 
-	# Get the input direction and handle the movement/deceleration.
-	var input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-	var direction = (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
-	if direction:
-		velocity.x = direction.x * SPEED
-		velocity.z = direction.z * SPEED
+		# Get the input direction and handle the movement/deceleration.
+		var input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+		var direction = (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
+		if direction:
+			velocity.x = direction.x * SPEED
+			velocity.z = direction.z * SPEED
+		else:
+			velocity.x = move_toward(velocity.x, 0, SPEED)
+			velocity.z = move_toward(velocity.z, 0, SPEED)
+		move_and_slide()
 	else:
-		velocity.x = move_toward(velocity.x, 0, SPEED)
-		velocity.z = move_toward(velocity.z, 0, SPEED)
-
-	move_and_slide()
+		global_position = global_position.lerp(sync_pos, .5)
+		rotation_degrees.x = lerpf(rotation_degrees.x, sync_rot.x, .5)
+		rotation_degrees.y = lerpf(rotation_degrees.y, sync_rot.y, .5)
+		rotation_degrees.z = lerpf(rotation_degrees.z, sync_rot.z, .5)
 
 func _input(event):
 	if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
