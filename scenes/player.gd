@@ -25,7 +25,6 @@ func _ready():
 	set_process_input(is_local)
 	set_physics_process(is_local)
 	set_process(is_local)
-	$Synchronizer.replication_config.add_property(":peer_name")
 
 func _process(_delta):
 	# Handle mouse capture.
