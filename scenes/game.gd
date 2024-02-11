@@ -39,7 +39,7 @@ func load_map():
 func spawn_player(id: int):
 	if id == 1: #do not spawn a player for the server
 		return
-	var player = preload("res://scenes/player.tscn").instantiate()
+	var player = preload("res://player/player.tscn").instantiate()
 	player.peer_id = id
 	players.add_child(player, true)
 	return player
