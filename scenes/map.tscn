@@ -1,8 +1,9 @@
-[gd_scene load_steps=7 format=3 uid="uid://d0kbbii8qj6we"]
+[gd_scene load_steps=8 format=3 uid="uid://d0kbbii8qj6we"]
 
 [ext_resource type="Terrain3DStorage" uid="uid://u3bjwp3rwhqa" path="res://new_terrain_3d_storage.res" id="2_j7qs3"]
 [ext_resource type="Terrain3DMaterial" uid="uid://cdlanu26qgib0" path="res://new_terrain_3d_material.tres" id="3_u7uaj"]
 [ext_resource type="Terrain3DTextureList" uid="uid://cdqhox24jv8ef" path="res://new_terrain_3d_texture_list.tres" id="4_2uch3"]
+[ext_resource type="PackedScene" uid="uid://dposlmx8l0unx" path="res://scenes/items/item.tscn" id="4_vnj4k"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_apb68"]
 sky_top_color = Color(0.211765, 0.427451, 0.823529, 1)
@@ -38,3 +39,7 @@ material = ExtResource("3_u7uaj")
 texture_list = ExtResource("4_2uch3")
 
 [node name="Items" type="Node" parent="."]
+
+[node name="1" parent="Items" instance=ExtResource("4_vnj4k")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.374, 0, 0)
+item_name = "guitar"

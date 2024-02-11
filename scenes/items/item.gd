@@ -1,4 +1,6 @@
-extends CharacterBody3D
+class_name Item extends CharacterBody3D
+
+# MUST BE MADE BY A SPAWNER OR RPC TO BE SYNCED!!!
 
 const GRAVITY = 30.0
 const SPEED = 15.0
@@ -6,24 +8,30 @@ const JUMP_VELOCITY = 10.0
 
 @export var sync_pos = Vector3(0,0,0)
 @export var sync_rot = Vector3(0,0,0)
-@export var item_id = 0
+@export var item_id = 0 :
+	set(value):
+		item_id = value
+		name = str(value)
+		
+@export var taken = false
 
 @export var item_name : String : 
 	set(value):
 		item_name = value
-		$Label3D.text = value
+		$Label3D.text = "Press %s to pick up %s " % [Game.pickup_key, value]
 
 func _ready():
 	# Set process functions for current player.
 	set_multiplayer_authority(1)
+	set_physics_process(true)
 	var is_local = is_multiplayer_authority()
-	set_process_input(is_local)
-	set_process(is_local)
+	visible = false
 	if is_local:
 		item_id = Game.new_item_id()
+		name = str(item_id)
 
 func _physics_process(delta):
-	if $Synchronizer.get_multiplayer_authority() == multiplayer.get_unique_id():
+	if get_multiplayer_authority() == multiplayer.get_unique_id():
 		if not is_on_floor():
 			velocity.y -= GRAVITY * delta
 		velocity.x = move_toward(velocity.x, 0, SPEED)
@@ -36,3 +44,11 @@ func _physics_process(delta):
 		rotation_degrees.x = lerpf(rotation_degrees.x, sync_rot.x, .5)
 		rotation_degrees.y = lerpf(rotation_degrees.y, sync_rot.y, .5)
 		rotation_degrees.z = lerpf(rotation_degrees.z, sync_rot.z, .5)
+		$Label3D.global_position = global_position + (Vector3.UP * 2)
+		visible = not taken
+
+func hide_label():
+	$Label3D.visible = false
+	
+func show_label():
+	$Label3D.visible = true

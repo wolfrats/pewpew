@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bypjofk46kfc0"
+path="res://.godot/imported/guitar.obj-b2769cf3ccf389f0c2e6f14921d225ba.mesh"
+
+[deps]
+
+files=["res://.godot/imported/guitar.obj-b2769cf3ccf389f0c2e6f14921d225ba.mesh"]
+
+source_file="res://models/guitar.obj"
+dest_files=["res://.godot/imported/guitar.obj-b2769cf3ccf389f0c2e6f14921d225ba.mesh", "res://.godot/imported/guitar.obj-b2769cf3ccf389f0c2e6f14921d225ba.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

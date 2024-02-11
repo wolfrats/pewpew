@@ -8,6 +8,7 @@ const IP_ADDRESS: String = "ws://ca.johnwesthoff.com"
 
 @onready var main : Node = get_tree().root.get_node("Main")
 @onready var players : Node = main.get_node("Players")
+@onready var pickup_key = InputMap.action_get_events(&"pick_up")[0].as_text().replace(" (Physical)", "")
 
 var menu : Control = null
 var map : Node = null
@@ -58,9 +59,10 @@ func new_item_id():
 	curr_item_id += 1
 	return curr_item_id
 
-@rpc("any_peer", "call_remote", "reliable")
+@rpc("call_remote", "any_peer", "reliable")
 func pickup(item_id):
 	var path = "Items/%s" % str(item_id)
+	print("killing %s" % path)
 	if not map.has_node(path):
 		return
-	map.get_node(path).queue_free()
+	map.get_node(path).taken = true

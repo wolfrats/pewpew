@@ -20,7 +20,6 @@ const JUMP_VELOCITY = 15.0
 	set(value):
 		peer_id = value
 		name = str(peer_id)
-
 		set_multiplayer_authority(peer_id)
 
 @onready var pickup_timer: int = 0
@@ -30,7 +29,7 @@ func _ready():
 	$CameraController/SpringArm3D/PlayerCamera.current = peer_id == multiplayer.get_unique_id()
 	# Set process functions for current player.
 	var is_local = is_multiplayer_authority()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	#Input.mouse_mode = Input.MOUSE_MODE_CAPTURED #for release yes
 	set_process_input(is_local)
 
 func _physics_process(delta):
@@ -54,9 +53,13 @@ func _physics_process(delta):
 			velocity.z = move_toward(velocity.z, 0, SPEED)
 		
 		var raycast_target = $ViewCast.get_collider()
+		get_tree().call_group("items", "hide_label")
 		if raycast_target != null:
-			if Input.is_action_pressed("pick_up"):
-				pass
+			if raycast_target is Item:
+				raycast_target.show_label()
+				if Input.is_action_just_pressed("pick_up"):
+					print(raycast_target.item_name)
+					Game.pickup.rpc(raycast_target.item_id)
 		
 		move_and_slide()
 		sync_rot = rotation_degrees

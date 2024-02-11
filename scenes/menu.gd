@@ -4,10 +4,12 @@ extends Control
 func _ready():
 	if OS.has_feature("dedicated_server"):
 		var peer = WebSocketMultiplayerPeer.new()
-		print(peer.create_server(Game.PORT, "0.0.0.0"))
+		print("forming server, result is ", peer.create_server(Game.PORT, "0.0.0.0"))
 		multiplayer.multiplayer_peer = peer
 		multiplayer.get_unique_id()
-		Game.load_map()
+		Game.load_map.call_deferred()
+	else:
+		$VBoxContainer/Name.grab_focus()
 
 func _on_connection_established(_id: int):
 	# needed to satisfy

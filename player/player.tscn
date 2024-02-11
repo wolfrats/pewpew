@@ -43,7 +43,6 @@ transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, 
 script = ExtResource("3_ldbio")
 
 [node name="SpringArm3D" type="SpringArm3D" parent="CameraController"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 spring_length = 3.0
 margin = 0.5
 
@@ -67,3 +66,4 @@ replication_config = SubResource("SceneReplicationConfig_i4osf")
 [node name="ViewCast" type="RayCast3D" parent="."]
 transform = Transform3D(1, 1.86265e-09, 0, 1.62981e-09, 1, 0, -9.31323e-10, 0, 1, 7.45058e-09, 1.19209e-07, 4.76837e-07)
 target_position = Vector3(0, 0, -5)
+collision_mask = 4
