@@ -12,7 +12,7 @@ const IP_ADDRESS: String = "ws://ca.johnwesthoff.com"
 var menu : Control = null
 var map : Node = null
 var player_name : String = ""
-
+var curr_item_id = 0
 
 func _ready():
 	menu = preload("res://scenes/menu.tscn").instantiate()
@@ -53,3 +53,14 @@ func get_player_name(id: int) -> String:
 	if not players.has_node(str(id)):
 		return ""
 	return players.get_node(str(id)).peer_name
+
+func new_item_id():
+	curr_item_id += 1
+	return curr_item_id
+
+@rpc("any_peer", "call_remote", "reliable")
+func pickup(item_id):
+	var path = "Items/%s" % str(item_id)
+	if not map.has_node(path):
+		return
+	map.get_node(path).queue_free()

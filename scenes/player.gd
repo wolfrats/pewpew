@@ -20,6 +20,8 @@ const JUMP_VELOCITY = 10.0
 
 		set_multiplayer_authority(peer_id)
 
+@onready var pickup_timer: int = 0
+
 func _ready():
 	# Set local camera.
 	$Camera3D.current = peer_id == multiplayer.get_unique_id()
@@ -52,6 +54,12 @@ func _physics_process(delta):
 		else:
 			velocity.x = move_toward(velocity.x, 0, SPEED)
 			velocity.z = move_toward(velocity.z, 0, SPEED)
+		
+		var raycast_target = $ViewCast.get_collider()
+		if raycast_target != null:
+			if Input.is_action_pressed("pick_up"):
+				pass
+		
 		move_and_slide()
 		sync_rot = rotation_degrees
 		sync_pos = global_position
