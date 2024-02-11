@@ -1,12 +1,13 @@
-[gd_scene load_steps=7 format=3 uid="uid://per3lls2li7f"]
+[gd_scene load_steps=8 format=3 uid="uid://per3lls2li7f"]
 
-[ext_resource type="Script" path="res://scenes/player.gd" id="1_5gimg"]
-[ext_resource type="Texture2D" uid="uid://bhcl46pw2cxe7" path="res://icon.svg" id="2_1g0p7"]
+[ext_resource type="Script" path="res://player/player.gd" id="1_opvbn"]
+[ext_resource type="Texture2D" uid="uid://bhcl46pw2cxe7" path="res://icon.svg" id="2_8n4g6"]
+[ext_resource type="Script" path="res://player/camera.gd" id="3_ldbio"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_r7tdq"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ehqw6"]
-albedo_texture = ExtResource("2_1g0p7")
+albedo_texture = ExtResource("2_8n4g6")
 uv1_scale = Vector3(2, 2, 2)
 
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_m63jp"]
@@ -28,7 +29,7 @@ properties/3/replication_mode = 1
 
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 2
-script = ExtResource("1_5gimg")
+script = ExtResource("1_opvbn")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("CapsuleShape3D_r7tdq")
@@ -37,9 +38,21 @@ shape = SubResource("CapsuleShape3D_r7tdq")
 transform = Transform3D(1.31134e-07, 0, -1, 0, 1, 0, 1, 0, 1.31134e-07, 0, 0, 0)
 mesh = SubResource("CapsuleMesh_m63jp")
 
-[node name="Camera3D" type="Camera3D" parent="."]
-transform = Transform3D(0.999761, -0.0186337, -0.0114438, 0.0208862, 0.968696, 0.24737, 0.00647616, -0.24755, 0.968854, 0, 1.17744, 4.7241)
+[node name="CameraController" type="Node3D" parent="."]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, 0, 1, 0)
+script = ExtResource("3_ldbio")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraController"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+spring_length = 3.0
+margin = 0.5
+
+[node name="PlayerCamera" type="Camera3D" parent="CameraController/SpringArm3D"]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 0.0563574, 0.00829065, 4.99402)
 fov = 88.2881
+
+[node name="Marker3D" type="Marker3D" parent="CameraController"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 3)
 
 [node name="Label3D" type="Label3D" parent="."]
 transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 0, 1.5, 0)

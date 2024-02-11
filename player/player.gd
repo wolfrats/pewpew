@@ -2,10 +2,13 @@ extends CharacterBody3D
 
 const GRAVITY = 30.0
 const SPEED = 15.0
-const JUMP_VELOCITY = 10.0
+const JUMP_VELOCITY = 15.0
 
 @export var sync_pos = Vector3(0,0,0)
 @export var sync_rot = Vector3(0,0,0)
+
+@export var look_up_max := deg_to_rad(-60)
+@export var look_down_max := deg_to_rad(60)
 
 @export var peer_name : String : 
 	set(value):
@@ -24,23 +27,18 @@ const JUMP_VELOCITY = 10.0
 
 func _ready():
 	# Set local camera.
-	$Camera3D.current = peer_id == multiplayer.get_unique_id()
+	$CameraController/SpringArm3D/PlayerCamera.current = peer_id == multiplayer.get_unique_id()
 	# Set process functions for current player.
 	var is_local = is_multiplayer_authority()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	set_process_input(is_local)
-	set_process(is_local)
-
-func _process(_delta):
-	# Handle mouse capture.
-	if Input.is_action_just_released("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE
 
 func _physics_process(delta):
 	if $Synchronizer.get_multiplayer_authority() == multiplayer.get_unique_id():
 		# Add the gravity.
 		if not is_on_floor():
 			velocity.y -= GRAVITY * delta
-
+			
 		# Handle Jump.
 		if Input.is_action_just_pressed("move_jump") and is_on_floor():
 			velocity.y = JUMP_VELOCITY
@@ -70,9 +68,11 @@ func _physics_process(delta):
 		rotation_degrees.z = lerpf(rotation_degrees.z, sync_rot.z, .5)
 
 func _input(event):
-	if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
-		return
-	# Handle body rotation.
-	if event is InputEventMouseMotion:
+	#if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+		#return
+	if event is InputEventMouseMotion and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 		rotation.y += event.relative.x * -0.005
-		rotation.x = clamp(rotation.x + event.relative.y * -0.005, -0.9, 1)
+		rotation.x = clamp(rotation.x + event.relative.y * -0.005, look_up_max, look_down_max)
+	# Handle body rotation.
+	if event.is_action_pressed("ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE

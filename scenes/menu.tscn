@@ -32,10 +32,14 @@ custom_minimum_size = Vector2(240, 60)
 layout_mode = 2
 text = "Create Server"
 
-[node name="Name" type="TextEdit" parent="VBoxContainer"]
-custom_minimum_size = Vector2(0, 36)
+[node name="Name" type="LineEdit" parent="VBoxContainer"]
 layout_mode = 2
 placeholder_text = "Display Name"
+max_length = 10
+
+[node name="ErrorMessage" type="Label" parent="VBoxContainer"]
+visible = false
+layout_mode = 2
 
 [node name="Connect" type="Button" parent="VBoxContainer"]
 custom_minimum_size = Vector2(240, 60)

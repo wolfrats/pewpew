@@ -13,9 +13,19 @@ func _on_connection_established(_id: int):
 	# needed to satisfy
 	Game.player_name = $"VBoxContainer/Name".text
 	Game.load_map()
+	
+func _input(event):
+	if event.is_action_pressed("ui_text_submit"):
+		_on_connect_pressed()
 
 
 func _on_connect_pressed():
+	if !$"VBoxContainer/Name".text.strip_edges():
+		$VBoxContainer/ErrorMessage.text = "Name Required!"
+		$"VBoxContainer/Name".text = ""
+		$VBoxContainer/ErrorMessage.visible = true
+		return
+	$VBoxContainer/ErrorMessage.visible = false
 	var peer = WebSocketMultiplayerPeer.new()
 	print(peer.create_client(Game.IP_ADDRESS + ":" + str(Game.PORT)))
 	#peer.create_client("localhost", Game.PORT)
