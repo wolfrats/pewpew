@@ -17,6 +17,7 @@ func _ready():
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _physics_process(_delta):
+	get_tree().call_group("items", "hide_label")
 	reticule.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var raycast_target = view_cast.get_collider()
 	#This is changing the color of the other player's reticule...?

@@ -35,7 +35,8 @@ func load_map():
 	main.add_child(map)
 	
 	if not multiplayer.is_server(): #do not spawn a player for the server
-		spawn_player(multiplayer.get_unique_id()).peer_name = player_name
+		var me = spawn_player(multiplayer.get_unique_id())
+		me.peer_name = player_name
 
 func spawn_player(id: int):
 	if id == 1: #do not spawn a player for the server

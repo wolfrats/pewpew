@@ -15,8 +15,7 @@ const JUMP_VELOCITY = 15.0
 	set(value):
 		peer_name = value
 		$Label3D.text = value
-
-# Peer id.
+		
 @export var peer_id : int : 
 	set(value):
 		peer_id = value
@@ -26,24 +25,23 @@ const JUMP_VELOCITY = 15.0
 @onready var pickup_timer: int = 0
 
 func _ready():
-	# Set local camera.
-	$CameraController/SpringArm3D/PlayerCamera.current = peer_id == multiplayer.get_unique_id()
 	# Set process functions for current player.
 	var is_local = is_multiplayer_authority()
 	#Input.mouse_mode = Input.MOUSE_MODE_CAPTURED #for release yes
 	set_process_input(is_local)
-	$Label3D.visible = !is_local
+	$Label3D.visible = not is_local
+	if is_local:
+		var pc = preload("res://player/player_controller.tscn").instantiate()
+		add_child(pc)
 
 func _physics_process(delta):
 	if $Synchronizer.get_multiplayer_authority() == multiplayer.get_unique_id():
-		# Add the gravity.
-		velocity.y -= GRAVITY * delta
+		if not is_on_floor():
+			velocity.y -= GRAVITY * delta
 			
-		# Handle Jump.
 		if Input.is_action_just_pressed("move_jump") and is_on_floor():
 			velocity.y += JUMP_VELOCITY
 
-		# Get the input direction and handle the movement/deceleration.
 		var input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 		var direction = (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 		if direction:
@@ -52,7 +50,6 @@ func _physics_process(delta):
 		else:
 			velocity.x = move_toward(velocity.x, 0, SPEED)
 			velocity.z = move_toward(velocity.z, 0, SPEED)
-		get_tree().call_group("items", "hide_label")
 		sync_rot = rotation_degrees
 		sync_pos = global_position
 		move_and_slide()
@@ -64,11 +61,8 @@ func _physics_process(delta):
 
 
 func _input(event):
-	#if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
-		#return
 	if event is InputEventMouseMotion and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 		rotation.y += event.relative.x * -0.005
 		rotation.x = clamp(rotation.x + event.relative.y * -0.005, look_up_max, look_down_max)
-	# Handle body rotation.
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE

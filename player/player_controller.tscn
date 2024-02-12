@@ -1,0 +1,64 @@
+[gd_scene load_steps=9 format=3 uid="uid://ccnrf15e2cu43"]
+
+[ext_resource type="Script" path="res://player/camera.gd" id="1_oajap"]
+[ext_resource type="PackedScene" uid="uid://ch321ysoiu1hv" path="res://UI/reticule.tscn" id="2_xpl5f"]
+[ext_resource type="Script" path="res://player/player_state_machine.gd" id="3_4h4sn"]
+[ext_resource type="Script" path="res://player/on_floor_state.gd" id="4_m3une"]
+[ext_resource type="Script" path="res://player/jumping_state.gd" id="5_kaufj"]
+[ext_resource type="Script" path="res://player/crouching_state.gd" id="6_w10c2"]
+[ext_resource type="Script" path="res://player/aiming_state.gd" id="7_rtsls"]
+[ext_resource type="Script" path="res://player/falling_state.gd" id="8_hbbo6"]
+
+[node name="PlayerController" type="Node3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+script = ExtResource("1_oajap")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 0)
+spring_length = 3.0
+margin = 0.5
+
+[node name="PlayerCamera" type="Camera3D" parent="SpringArm3D"]
+current = true
+fov = 88.2881
+
+[node name="PlayerUI" parent="." node_paths=PackedStringArray("reticule", "view_cast") instance=ExtResource("2_xpl5f")]
+reticule = NodePath("reticule")
+view_cast = NodePath("../ViewCast")
+
+[node name="reticule" type="ColorRect" parent="PlayerUI"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -5.0
+offset_top = -5.0
+offset_right = 5.0
+offset_bottom = 5.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PlayerStateMachine" type="Node" parent="."]
+script = ExtResource("3_4h4sn")
+
+[node name="OnFloor" type="Node" parent="PlayerStateMachine"]
+script = ExtResource("4_m3une")
+
+[node name="Jumping" type="Node" parent="PlayerStateMachine"]
+script = ExtResource("5_kaufj")
+
+[node name="Crouching" type="Node" parent="PlayerStateMachine"]
+script = ExtResource("6_w10c2")
+
+[node name="Aiming" type="Node" parent="PlayerStateMachine"]
+script = ExtResource("7_rtsls")
+
+[node name="Falling" type="Node" parent="PlayerStateMachine"]
+script = ExtResource("8_hbbo6")
+
+[node name="ViewCast" type="RayCast3D" parent="."]
+transform = Transform3D(1, 0, -4.47035e-08, 0, 1, 0, 4.47035e-08, 0, 1, 1.5, 0, 0)
+target_position = Vector3(0, 0, -500)
+collision_mask = 7
