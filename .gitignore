@@ -9,6 +9,9 @@ export/
 # Imported translations (automatically generated from CSV files)
 *.translation
 
+# Garbo files
+*.tmp
+
 # Mono-specific ignores
 .mono/
 data_*/
