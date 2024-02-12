@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3 uid="uid://ccnrf15e2cu43"]
+[gd_scene load_steps=10 format=3 uid="uid://ccnrf15e2cu43"]
 
 [ext_resource type="Script" path="res://player/camera.gd" id="1_oajap"]
 [ext_resource type="PackedScene" uid="uid://ch321ysoiu1hv" path="res://UI/reticule.tscn" id="2_xpl5f"]
@@ -8,6 +8,9 @@
 [ext_resource type="Script" path="res://player/crouching_state.gd" id="6_w10c2"]
 [ext_resource type="Script" path="res://player/aiming_state.gd" id="7_rtsls"]
 [ext_resource type="Script" path="res://player/falling_state.gd" id="8_hbbo6"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_dr1ig"]
+radius = 5.0
 
 [node name="PlayerController" type="Node3D"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
@@ -22,8 +25,9 @@ margin = 0.5
 current = true
 fov = 88.2881
 
-[node name="PlayerUI" parent="." node_paths=PackedStringArray("reticule", "view_cast") instance=ExtResource("2_xpl5f")]
+[node name="PlayerUI" parent="." node_paths=PackedStringArray("reticule", "aim_cast", "view_cast") instance=ExtResource("2_xpl5f")]
 reticule = NodePath("reticule")
+aim_cast = NodePath("../AimCast")
 view_cast = NodePath("../ViewCast")
 
 [node name="reticule" type="ColorRect" parent="PlayerUI"]
@@ -58,7 +62,18 @@ script = ExtResource("7_rtsls")
 [node name="Falling" type="Node" parent="PlayerStateMachine"]
 script = ExtResource("8_hbbo6")
 
-[node name="ViewCast" type="RayCast3D" parent="."]
+[node name="AimCast" type="RayCast3D" parent="."]
 transform = Transform3D(1, 0, -4.47035e-08, 0, 1, 0, 4.47035e-08, 0, 1, 1.5, 0, 0)
 target_position = Vector3(0, 0, -500)
-collision_mask = 7
+collision_mask = 3
+
+[node name="ViewCast" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 4
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ViewCast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 0)
+shape = SubResource("SphereShape3D_dr1ig")
+
+[connection signal="body_entered" from="ViewCast" to="PlayerUI" method="_on_view_cast_body_entered"]
+[connection signal="body_exited" from="ViewCast" to="PlayerUI" method="_on_view_cast_body_exited"]
