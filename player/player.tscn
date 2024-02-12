@@ -1,10 +1,16 @@
-[gd_scene load_steps=8 format=3 uid="uid://per3lls2li7f"]
+[gd_scene load_steps=15 format=3 uid="uid://per3lls2li7f"]
 
 [ext_resource type="Script" path="res://player/player.gd" id="1_opvbn"]
 [ext_resource type="Texture2D" uid="uid://bhcl46pw2cxe7" path="res://icon.svg" id="2_8n4g6"]
+[ext_resource type="Shape3D" uid="uid://cbelq5abyv8u2" path="res://player/player.tres" id="2_fhfxe"]
 [ext_resource type="Script" path="res://player/camera.gd" id="3_ldbio"]
-
-[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_r7tdq"]
+[ext_resource type="Script" path="res://player/player_state_machine.gd" id="5_ufo6t"]
+[ext_resource type="Script" path="res://player/on_floor_state.gd" id="6_0kgs0"]
+[ext_resource type="Script" path="res://player/jumping_state.gd" id="7_qpt7h"]
+[ext_resource type="Script" path="res://player/crouching_state.gd" id="8_s4dh7"]
+[ext_resource type="Script" path="res://player/aiming_state.gd" id="9_3tfyr"]
+[ext_resource type="Script" path="res://player/falling_state.gd" id="10_ui4bk"]
+[ext_resource type="PackedScene" uid="uid://ch321ysoiu1hv" path="res://UI/reticule.tscn" id="11_8g7nl"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ehqw6"]
 albedo_texture = ExtResource("2_8n4g6")
@@ -31,27 +37,30 @@ properties/3/replication_mode = 1
 collision_layer = 2
 script = ExtResource("1_opvbn")
 
+[node name="ViewCast" type="RayCast3D" parent="."]
+transform = Transform3D(1, 0, -4.47035e-08, 0, 1, 0, 4.47035e-08, 0, 1, 1.5, 1, 0)
+target_position = Vector3(0, 0, -5)
+collision_mask = 6
+
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-shape = SubResource("CapsuleShape3D_r7tdq")
+shape = ExtResource("2_fhfxe")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="."]
 transform = Transform3D(1.31134e-07, 0, -1, 0, 1, 0, 1, 0, 1.31134e-07, 0, 0, 0)
 mesh = SubResource("CapsuleMesh_m63jp")
 
 [node name="CameraController" type="Node3D" parent="."]
-transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, 0, 1, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 script = ExtResource("3_ldbio")
 
 [node name="SpringArm3D" type="SpringArm3D" parent="CameraController"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 0)
 spring_length = 3.0
 margin = 0.5
 
 [node name="PlayerCamera" type="Camera3D" parent="CameraController/SpringArm3D"]
-transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 0.0563574, 0.00829065, 4.99402)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 fov = 88.2881
-
-[node name="Marker3D" type="Marker3D" parent="CameraController"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 3)
 
 [node name="Label3D" type="Label3D" parent="."]
 transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 0, 1.5, 0)
@@ -63,7 +72,44 @@ outline_size = 8
 [node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_i4osf")
 
-[node name="ViewCast" type="RayCast3D" parent="."]
-transform = Transform3D(1, 1.86265e-09, 0, 1.62981e-09, 1, 0, -9.31323e-10, 0, 1, 7.45058e-09, 1.19209e-07, 4.76837e-07)
-target_position = Vector3(0, 0, -5)
-collision_mask = 4
+[node name="PlayerHitBox" type="Area3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PlayerHitBox"]
+shape = ExtResource("2_fhfxe")
+
+[node name="PlayerStateMachine" type="Node" parent="." node_paths=PackedStringArray("current_state")]
+script = ExtResource("5_ufo6t")
+current_state = NodePath("OnFloor")
+
+[node name="OnFloor" type="Node" parent="PlayerStateMachine"]
+script = ExtResource("6_0kgs0")
+
+[node name="Jumping" type="Node" parent="PlayerStateMachine"]
+script = ExtResource("7_qpt7h")
+
+[node name="Crouching" type="Node" parent="PlayerStateMachine"]
+script = ExtResource("8_s4dh7")
+
+[node name="Aiming" type="Node" parent="PlayerStateMachine"]
+script = ExtResource("9_3tfyr")
+
+[node name="Falling" type="Node" parent="PlayerStateMachine"]
+script = ExtResource("10_ui4bk")
+
+[node name="PlayerUI" parent="." node_paths=PackedStringArray("reticule", "view_cast") instance=ExtResource("11_8g7nl")]
+reticule = NodePath("reticule")
+view_cast = NodePath("../ViewCast")
+
+[node name="reticule" type="ColorRect" parent="PlayerUI"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -5.0
+offset_top = -5.0
+offset_right = 5.0
+offset_bottom = 5.0
+grow_horizontal = 2
+grow_vertical = 2

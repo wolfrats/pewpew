@@ -3,12 +3,11 @@ class_name CameraController
 
 
 
-@onready var camera: Camera3D = $SpringArm3D/PlayerCamera
 
-func _ready():
-	pass
+func _input(event):
+	if (event.is_action_pressed("ads")):
+		$SpringArm3D.spring_length = 2
 
-# Called every frame. 'delta' is the elapsed time since the previous frame.
-func _process(_delta):
-	pass
+	elif event.is_action_released("ads"):
+		$SpringArm3D.spring_length = 3
 

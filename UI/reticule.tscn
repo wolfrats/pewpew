@@ -1,0 +1,13 @@
+[gd_scene load_steps=2 format=3 uid="uid://ch321ysoiu1hv"]
+
+[ext_resource type="Script" path="res://UI/player_ui.gd" id="1_sj6by"]
+
+[node name="PlayerUI" type="Control" node_paths=PackedStringArray("reticule")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_sj6by")
+reticule = NodePath("")

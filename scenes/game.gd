@@ -4,7 +4,7 @@
 extends Node
 
 const PORT : int = 13370
-const IP_ADDRESS: String = "ws://ca.johnwesthoff.com"
+const IP_ADDRESS: String = "127.0.0.1"
 
 @onready var main : Node = get_tree().root.get_node("Main")
 @onready var players : Node = main.get_node("Players")
