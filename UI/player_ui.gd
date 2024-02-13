@@ -24,6 +24,8 @@ var reticule_size: Vector2
 var items_visible: Array = []
 var item_selected: int = 0
 var lock_on_frames: int = 0
+var is_locked_on: bool = false
+var target: Node3D = null
 
 func _ready():
 	$RhythmTime.text = "Press %s to Rock!" %Game.rhythm_game
@@ -34,7 +36,8 @@ func _physics_process(_delta):
 	get_tree().call_group("items", "hide_label")
 	reticule.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	
-	lock_on_frames = max(lock_on_frames - LOCK_ON_DECAY, 0)
+	if not is_locked_on:
+		lock_on_frames = max(lock_on_frames - LOCK_ON_DECAY, 0)
 	
 	if item_selected >= items_visible.size():
 		item_selected = 0
@@ -53,9 +56,10 @@ func _physics_process(_delta):
 			if Input.is_action_pressed(&"ads"):
 				lock_on_frames = min(lock_on_frames + LOCK_ON_SPEED, LOCK_ON_TIME)
 			reticule.color = RETICULE_COLOR["ENEMY" if lock_on_frames < LOCK_ON_TIME else "LOCK"]
+			target = r
 		_: 
 			reticule.color = RETICULE_COLOR["DEFAULT"]
-
+	is_locked_on = lock_on_frames >= LOCK_ON_TIME
 
 func _on_view_cast_body_entered(body):
 	if not self.items_visible.has(body):
