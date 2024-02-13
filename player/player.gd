@@ -61,6 +61,7 @@ func _physics_process(delta):
 
 
 func _input(event):
+	#potential TODO - move input to the PlayerController.  Once there, we can turn this off if the player is locked on to prevent pulling away
 	if event is InputEventMouseMotion and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 		rotation.y += event.relative.x * -0.005
 		rotation.x = clamp(rotation.x + event.relative.y * -0.005, look_up_max, look_down_max)

@@ -13,28 +13,29 @@ const LOCK_ON_SPEED: int = 3 #added when locking, so only LOCK_ON_SPEED - LOCK_O
 }
 
 @export var reticule: ColorRect
+@export var rhythm_game_reticule: ReferenceRect
 @export var aim_cast: RayCast3D
 @export var view_cast: Area3D
 
-@onready var pickup_key = InputMap.action_get_events(&"rhythm_game")[0].as_text().replace(" (Physical)", "")
-
-var reticule_color: Color
-var reticule_size: Vector2
+@onready var rhythm_game = InputMap.action_get_events(&"rhythm_game")[0].as_text().replace(" (Physical)", "")
 
 var items_visible: Array = []
 var item_selected: int = 0
 var lock_on_frames: int = 0
 var is_locked_on: bool = false
 var target: Node3D = null
+var in_rhythm_game := false
 
 func _ready():
-	$RhythmTime.text = "Press %s to Rock!" %Game.rhythm_game
+	$RhythmTime.text = "Press %s to Rock!" %rhythm_game
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _physics_process(_delta):
-	$RhythmTime.visible = reticule.color == RETICULE_COLOR["LOCK"]
+	$RhythmTime.visible = is_locked_on
 	get_tree().call_group("items", "hide_label")
-	reticule.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	reticule.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED && !in_rhythm_game
+	rhythm_game_reticule.visible = in_rhythm_game
+	
 	
 	if not is_locked_on:
 		lock_on_frames = max(lock_on_frames - LOCK_ON_DECAY, 0)
@@ -59,7 +60,7 @@ func _physics_process(_delta):
 			target = r
 		_: 
 			reticule.color = RETICULE_COLOR["DEFAULT"]
-	is_locked_on = lock_on_frames >= LOCK_ON_TIME
+	is_locked_on = (lock_on_frames >= LOCK_ON_TIME && Input.is_action_pressed(&"ads") && reticule.color == RETICULE_COLOR["LOCK"]) || in_rhythm_game
 
 func _on_view_cast_body_entered(body):
 	if not self.items_visible.has(body):
@@ -68,6 +69,12 @@ func _on_view_cast_body_entered(body):
 func _input(event):
 	if event.is_action_pressed(&"cycle_selection"):
 		item_selected += 1
+	#! Not working
+	if Input.is_action_just_pressed(&"rhythm_game") && is_locked_on:
+		in_rhythm_game = true
+	if Input.is_action_just_pressed(&"rhythm_game") && in_rhythm_game:
+		is_locked_on = false
+		in_rhythm_game = false
 
 func _on_view_cast_body_exited(body):
 	self.items_visible.pop_at(self.items_visible.find(body))
