@@ -16,6 +16,8 @@ const LOCK_ON_SPEED: int = 3 #added when locking, so only LOCK_ON_SPEED - LOCK_O
 @export var aim_cast: RayCast3D
 @export var view_cast: Area3D
 
+@onready var pickup_key = InputMap.action_get_events(&"rhythm_game")[0].as_text().replace(" (Physical)", "")
+
 var reticule_color: Color
 var reticule_size: Vector2
 
@@ -24,10 +26,11 @@ var item_selected: int = 0
 var lock_on_frames: int = 0
 
 func _ready():
-	pass
+	$RhythmTime.text = "Press %s to Rock!" %Game.rhythm_game
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _physics_process(_delta):
+	$RhythmTime.visible = reticule.color == RETICULE_COLOR["LOCK"]
 	get_tree().call_group("items", "hide_label")
 	reticule.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	
@@ -47,7 +50,7 @@ func _physics_process(_delta):
 			if Input.is_action_just_pressed(&"pick_up"):
 				Game.pickup.rpc(raycast_target.item_id)
 		var r when r is Player:
-			if Input.is_action_pressed(&"lock_on"):
+			if Input.is_action_pressed(&"ads"):
 				lock_on_frames = min(lock_on_frames + LOCK_ON_SPEED, LOCK_ON_TIME)
 			reticule.color = RETICULE_COLOR["ENEMY" if lock_on_frames < LOCK_ON_TIME else "LOCK"]
 		_: 
