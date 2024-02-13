@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3 uid="uid://ccnrf15e2cu43"]
+[gd_scene load_steps=10 format=3 uid="uid://br2tu0r2a281c"]
 
 [ext_resource type="Script" path="res://player/camera.gd" id="1_oajap"]
 [ext_resource type="PackedScene" uid="uid://ch321ysoiu1hv" path="res://UI/reticule.tscn" id="2_xpl5f"]
@@ -44,11 +44,16 @@ offset_bottom = 5.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="PlayerStateMachine" type="Node" parent="."]
+[node name="PlayerStateMachine" type="Node" parent="." node_paths=PackedStringArray("current_state")]
 script = ExtResource("3_4h4sn")
+current_state = NodePath("OnFloor")
 
-[node name="OnFloor" type="Node" parent="PlayerStateMachine"]
+[node name="OnFloor" type="Node" parent="PlayerStateMachine" node_paths=PackedStringArray("is_jumping", "is_crouching", "is_falling", "is_aiming")]
 script = ExtResource("4_m3une")
+is_jumping = NodePath("../Jumping")
+is_crouching = NodePath("../Crouching")
+is_falling = NodePath("../Falling")
+is_aiming = NodePath("../Aiming")
 
 [node name="Jumping" type="Node" parent="PlayerStateMachine"]
 script = ExtResource("5_kaufj")
@@ -74,6 +79,9 @@ collision_mask = 4
 [node name="CollisionShape3D" type="CollisionShape3D" parent="ViewCast"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 0)
 shape = SubResource("SphereShape3D_dr1ig")
+
+[node name="Marker3D" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 3)
 
 [connection signal="body_entered" from="ViewCast" to="PlayerUI" method="_on_view_cast_body_entered"]
 [connection signal="body_exited" from="ViewCast" to="PlayerUI" method="_on_view_cast_body_exited"]

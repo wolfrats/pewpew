@@ -2,7 +2,8 @@
 
 [ext_resource type="Script" path="res://player/player.gd" id="1_opvbn"]
 [ext_resource type="Texture2D" uid="uid://bhcl46pw2cxe7" path="res://icon.svg" id="2_8n4g6"]
-[ext_resource type="Shape3D" uid="uid://cbelq5abyv8u2" path="res://player/player.tres" id="2_fhfxe"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_r7tdq"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ehqw6"]
 albedo_texture = ExtResource("2_8n4g6")
@@ -30,7 +31,7 @@ collision_layer = 2
 script = ExtResource("1_opvbn")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-shape = ExtResource("2_fhfxe")
+shape = SubResource("CapsuleShape3D_r7tdq")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="."]
 transform = Transform3D(1.31134e-07, 0, -1, 0, 1, 0, 1, 0, 1.31134e-07, 0, 0, 0)
@@ -46,7 +47,7 @@ outline_size = 8
 [node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_i4osf")
 
-[node name="PlayerHitBox" type="Area3D" parent="."]
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="PlayerHitBox"]
-shape = ExtResource("2_fhfxe")
+[node name="ViewCast" type="RayCast3D" parent="."]
+transform = Transform3D(1, 1.86265e-09, 0, 1.62981e-09, 1, 0, -9.31323e-10, 0, 1, 7.45058e-09, 1.19209e-07, 4.76837e-07)
+target_position = Vector3(0, 0, -5)
+collision_mask = 4

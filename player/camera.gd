@@ -1,5 +1,4 @@
-extends Node3D
-class_name CameraController
+class_name PlayerController extends Node3D
 
 const DEFAULT_FOV = 88.3
 const DEFAULT_VIEW_DISTANCE = 3.0

@@ -41,5 +41,26 @@ texture_list = ExtResource("4_2uch3")
 [node name="Items" type="Node" parent="."]
 
 [node name="1" parent="Items" instance=ExtResource("4_vnj4k")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 99.7615, -5.01653, 11.0466)
+item_id = 1
+item_name = "guitar"
+
+[node name="2" parent="Items" instance=ExtResource("4_vnj4k")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 103.952, -10.7089, 15.0449)
+item_id = 2
+item_name = "guitar"
+
+[node name="3" parent="Items" instance=ExtResource("4_vnj4k")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.374, 0, 0)
+item_id = 3
+item_name = "guitar"
+
+[node name="4" parent="Items" instance=ExtResource("4_vnj4k")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 105.095, -9.77615, 6.63682)
+item_id = 4
+item_name = "guitar"
+
+[node name="5" parent="Items" instance=ExtResource("4_vnj4k")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 108.802, -10.173, 10.4236)
+item_id = 5
 item_name = "guitar"
