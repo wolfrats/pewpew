@@ -26,6 +26,7 @@ const JUMP_VELOCITY = 15.0
 func _ready():
 	# Set process functions for current player.
 	var is_local = is_multiplayer_authority()
+	#set_physics_process(!is_local)
 	#Input.mouse_mode = Input.MOUSE_MODE_CAPTURED #for release yes
 	
 	$Label3D.visible = not is_local
@@ -59,4 +60,4 @@ func _physics_process(delta):
 		rotation_degrees.z = lerpf(rotation_degrees.z, sync_rot.z, .5)
 		
 func hurt(damage: float):
-	Game.hurt_player(peer_id, damage)
+	Game.hurt_player.rpc(peer_id, damage)

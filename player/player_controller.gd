@@ -3,11 +3,22 @@ class_name PlayerController extends Node3D
 @export var look_up_max := deg_to_rad(-60)
 @export var look_down_max := deg_to_rad(60)
 
+var lock_on_frames: int = 0
+var items_visible: Array = []
+
 enum STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY {
 	IS_LOCKED_IN,
 	IS_RHYTHM_GAMING,
 	IS_A_NORMIE
 }
+
+const GRAVITY = 30.0
+const SPEED = 15.0
+const JUMP_VELOCITY = 15.0
+
+const LOCK_ON_TIME: int = 120
+const LOCK_ON_DECAY: int = 1 #subtracted every frame
+const LOCK_ON_SPEED: int = 3 #added when locking, so only LOCK_ON_SPEED - LOCK_ON_DECAY is netted per frame
 
 const DEFAULT_FOV = 88.3
 const DEFAULT_VIEW_DISTANCE = 3.0
@@ -20,22 +31,97 @@ const ADS_SPEED = 0.2
 const OFFSET: Vector3 = Vector3(1, 0, 0)
 
 @onready var player: Player = $".."
+@onready var aim_cast: RayCast3D = $AimCast
+@onready var ui: PlayerUI = $PlayerUI
+@onready var camera: Camera3D = $SpringArm3D/PlayerCamera
+@onready var spring_arm: SpringArm3D = $SpringArm3D
+var current_state: STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_A_NORMIE
 
-func _physics_process(_delta):
+func _physics_process(delta):
+	
+	#if not player.is_on_floor():
+		#player.velocity.y -= GRAVITY * delta
+		#
+	#if Input.is_action_just_pressed("move_jump") and player.is_on_floor():
+		#player.velocity.y += JUMP_VELOCITY
+#
+	#var input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	#var direction = (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
+	#if direction:
+		#player.velocity.x = direction.x * SPEED
+		#player.velocity.z = direction.z * SPEED
+	#else:
+		#player.velocity.x = move_toward(player.velocity.x, 0, SPEED)
+		#player.velocity.z = move_toward(player.velocity.z, 0, SPEED)
+	#player.sync_rot = rotation_degrees
+	#player.sync_pos = global_position
+	#player.move_and_slide()
+	
+	if current_state != STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_LOCKED_IN:
+		lock_on_frames = max(lock_on_frames - LOCK_ON_DECAY, 0)
+	
 	if Input.is_action_pressed("ads"):
-		$SpringArm3D.spring_length = lerpf($SpringArm3D.spring_length, ADS_VIEW_DISTANCE, ADS_SPEED)
-		$SpringArm3D/PlayerCamera.fov = lerpf($SpringArm3D/PlayerCamera.fov, ADS_FOV, ADS_SPEED)
+		spring_arm.spring_length = lerpf(spring_arm.spring_length, ADS_VIEW_DISTANCE, ADS_SPEED)
+		camera.fov = lerpf(camera.fov, ADS_FOV, ADS_SPEED)
 	else:
-		$SpringArm3D.spring_length = lerpf($SpringArm3D.spring_length, DEFAULT_VIEW_DISTANCE, DEFAULT_SPEED)
-		$SpringArm3D/PlayerCamera.fov = lerpf($SpringArm3D/PlayerCamera.fov, DEFAULT_FOV, DEFAULT_SPEED)
-	if $PlayerUI.is_locked_on:
-		player.look_at($PlayerUI.target.global_position + (player.global_position - $SpringArm3D/PlayerCamera.global_position))
+		spring_arm.spring_length = lerpf(spring_arm.spring_length, DEFAULT_VIEW_DISTANCE, DEFAULT_SPEED)
+		camera.fov = lerpf(camera.fov, DEFAULT_FOV, DEFAULT_SPEED)
+	if current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_LOCKED_IN || current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING:
+		player.look_at(ui.target.global_position + (player.global_position - camera.global_position))
+	if current_state != STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_LOCKED_IN:
+		lock_on_frames = max(lock_on_frames - LOCK_ON_DECAY, 0)
+
+	var raycast_target = aim_cast.get_collider()		
+	if (raycast_target == null or raycast_target is Terrain3D) and items_visible.size() > ui.item_selected:
+		raycast_target = ui.items_visible[ui.item_selected]
+	
+	if ui.item_selected >= items_visible.size():
+		ui.item_selected = 0
+
+	match raycast_target:
+		var r when r is Item:
+			change_reticule_color(ui.RETICULE_COLOR["ITEM"])
+			raycast_target.show_label()
+			if Input.is_action_just_pressed(&"pick_up"):
+				Game.pickup.rpc(raycast_target.item_id)
+		var r when r is Player:
+			if current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING:
+				return
+			if Input.is_action_pressed(&"ads"):
+				lock_on_frames = min(lock_on_frames + LOCK_ON_SPEED, LOCK_ON_TIME)
+			change_reticule_color(ui.RETICULE_COLOR["ENEMY" if lock_on_frames < LOCK_ON_TIME else "LOCK"])
+			if lock_on_frames >= LOCK_ON_TIME && Input.is_action_pressed(&"ads"):
+				current_state = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_LOCKED_IN
+			elif Input.is_action_just_released(&"ads"):
+				current_state = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_A_NORMIE
+			ui.target = r
+		_: 
+			change_reticule_color(ui.RETICULE_COLOR["DEFAULT"])
+			if current_state != STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING:
+				current_state = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_A_NORMIE
+
+
+func change_reticule_color(color: Color):
+	ui.reticule.color = color
+
 
 func _input(event):
-	#potential TODO - move input to the PlayerController.  Once there, we can turn this off if the player is locked on to prevent pulling away
 	if event is InputEventMouseMotion and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
-		if not $PlayerUI.is_locked_on:
+		if current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_A_NORMIE:
 			player.rotation.y += event.relative.x * -0.005
 			player.rotation.x = clamp(player.rotation.x + event.relative.y * -0.005, look_up_max, look_down_max)
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE
+	if event.is_action_pressed(&"rhythm_game") and current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING:
+		current_state = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_A_NORMIE
+	if event.is_action_pressed(&"rhythm_game") && current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_LOCKED_IN:
+		current_state = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING
+		lock_on_frames = 0
+
+
+func _on_view_cast_body_entered(body):
+	if not self.items_visible.has(body):
+		self.items_visible.append(body)
+
+func _on_view_cast_body_exited(body):
+	self.items_visible.pop_at(self.items_visible.find(body))
