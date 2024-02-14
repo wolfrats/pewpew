@@ -1,7 +1,8 @@
-[gd_scene load_steps=4 format=3 uid="uid://br2tu0r2a281c"]
+[gd_scene load_steps=5 format=3 uid="uid://br2tu0r2a281c"]
 
 [ext_resource type="Script" path="res://player/player_controller.gd" id="1_fekbl"]
 [ext_resource type="PackedScene" uid="uid://ch321ysoiu1hv" path="res://UI/reticule.tscn" id="2_xpl5f"]
+[ext_resource type="Texture2D" uid="uid://w2wkiyxpsrr1" path="res://UI/reticule.svg" id="3_5c6kx"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_dr1ig"]
 radius = 5.0
@@ -9,8 +10,6 @@ radius = 5.0
 [node name="PlayerController" type="Node3D"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 script = ExtResource("1_fekbl")
-look_up_max = null
-look_down_max = null
 
 [node name="SpringArm3D" type="SpringArm3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 0)
@@ -21,15 +20,11 @@ margin = 0.5
 current = true
 fov = 88.2881
 
-[node name="PlayerUI" parent="." instance=ExtResource("2_xpl5f")]
-reticule = Object(ColorRect,"_import_path":NodePath(""),"unique_name_in_owner":false,"process_mode":0,"process_priority":0,"process_physics_priority":0,"process_thread_group":0,"editor_description":"","visible":true,"modulate":Color(1, 1, 1, 1),"self_modulate":Color(1, 1, 1, 1),"show_behind_parent":false,"top_level":false,"clip_children":0,"light_mask":1,"visibility_layer":1,"z_index":0,"z_as_relative":true,"y_sort_enabled":false,"texture_filter":0,"texture_repeat":0,"material":null,"use_parent_material":false,"clip_contents":false,"custom_minimum_size":Vector2(0, 0),"layout_direction":0,"layout_mode":1,"anchors_preset":8,"anchor_left":0.5,"anchor_top":0.5,"anchor_right":0.5,"anchor_bottom":0.5,"offset_left":-5.0,"offset_top":-5.0,"offset_right":5.0,"offset_bottom":5.0,"grow_horizontal":2,"grow_vertical":2,"rotation":0.0,"scale":Vector2(1, 1),"pivot_offset":Vector2(0, 0),"size_flags_horizontal":1,"size_flags_vertical":1,"size_flags_stretch_ratio":1.0,"auto_translate":true,"localize_numeral_system":true,"tooltip_text":"","focus_neighbor_left":NodePath(""),"focus_neighbor_top":NodePath(""),"focus_neighbor_right":NodePath(""),"focus_neighbor_bottom":NodePath(""),"focus_next":NodePath(""),"focus_previous":NodePath(""),"focus_mode":0,"mouse_filter":0,"mouse_force_pass_scroll_events":true,"mouse_default_cursor_shape":0,"shortcut_context":null,"theme":null,"theme_type_variation":&"","color":Color(1, 1, 1, 1),"script":null)
-
-rhythm_game_reticule = Object(ReferenceRect,"_import_path":NodePath(""),"unique_name_in_owner":false,"process_mode":0,"process_priority":0,"process_physics_priority":0,"process_thread_group":0,"editor_description":"","visible":true,"modulate":Color(1, 1, 1, 1),"self_modulate":Color(1, 1, 1, 1),"show_behind_parent":false,"top_level":false,"clip_children":0,"light_mask":1,"visibility_layer":1,"z_index":0,"z_as_relative":true,"y_sort_enabled":false,"texture_filter":0,"texture_repeat":0,"material":null,"use_parent_material":false,"clip_contents":false,"custom_minimum_size":Vector2(0, 0),"layout_direction":0,"layout_mode":1,"anchors_preset":8,"anchor_left":0.5,"anchor_top":0.5,"anchor_right":0.5,"anchor_bottom":0.5,"offset_left":-50.0,"offset_top":-50.0,"offset_right":50.0,"offset_bottom":50.0,"grow_horizontal":2,"grow_vertical":2,"rotation":0.0,"scale":Vector2(1, 1),"pivot_offset":Vector2(0, 0),"size_flags_horizontal":1,"size_flags_vertical":1,"size_flags_stretch_ratio":1.0,"auto_translate":true,"localize_numeral_system":true,"tooltip_text":"","focus_neighbor_left":NodePath(""),"focus_neighbor_top":NodePath(""),"focus_neighbor_right":NodePath(""),"focus_neighbor_bottom":NodePath(""),"focus_next":NodePath(""),"focus_previous":NodePath(""),"focus_mode":0,"mouse_filter":0,"mouse_force_pass_scroll_events":true,"mouse_default_cursor_shape":0,"shortcut_context":null,"theme":null,"theme_type_variation":&"","border_color":Color(1, 0, 0, 1),"border_width":1.0,"editor_only":true,"script":null)
-
-aim_cast = Object(RayCast3D,"_import_path":NodePath(""),"unique_name_in_owner":false,"process_mode":0,"process_priority":0,"process_physics_priority":0,"process_thread_group":0,"editor_description":"","transform":Transform3D(1, 0, -4.47035e-08, 0, 1, 0, 4.47035e-08, 0, 1, 1.5, 0, 0),"rotation_edit_mode":0,"rotation_order":2,"top_level":false,"visible":true,"visibility_parent":NodePath(""),"enabled":true,"exclude_parent":true,"target_position":Vector3(0, 0, -500),"collision_mask":3,"hit_from_inside":false,"hit_back_faces":true,"collide_with_areas":false,"collide_with_bodies":true,"debug_shape_custom_color":Color(0, 0, 0, 1),"debug_shape_thickness":2,"script":null)
-
-view_cast = Object(Area3D,"_import_path":NodePath(""),"unique_name_in_owner":false,"process_mode":0,"process_priority":0,"process_physics_priority":0,"process_thread_group":0,"editor_description":"","transform":Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0),"rotation_edit_mode":0,"rotation_order":2,"top_level":false,"visible":true,"visibility_parent":NodePath(""),"disable_mode":0,"collision_layer":0,"collision_mask":4,"collision_priority":1.0,"input_ray_pickable":true,"input_capture_on_drag":false,"monitoring":true,"monitorable":true,"priority":0,"gravity_space_override":0,"gravity_point":false,"gravity_point_unit_distance":0.0,"gravity_point_center":Vector3(0, -1, 0),"gravity_direction":Vector3(0, -1, 0),"gravity":9.8,"linear_damp_space_override":0,"linear_damp":0.1,"angular_damp_space_override":0,"angular_damp":0.1,"wind_force_magnitude":0.0,"wind_attenuation_factor":0.0,"wind_source_path":NodePath(""),"audio_bus_override":false,"audio_bus_name":&"Master","reverb_bus_enabled":false,"reverb_bus_name":&"Master","reverb_bus_amount":0.0,"reverb_bus_uniformity":0.0,"script":null)
-
+[node name="PlayerUI" parent="." node_paths=PackedStringArray("reticule", "rhythm_game_reticule", "aim_cast", "view_cast") instance=ExtResource("2_xpl5f")]
+reticule = NodePath("reticule")
+rhythm_game_reticule = NodePath("RhythmReticule")
+aim_cast = NodePath("../AimCast")
+view_cast = NodePath("../ViewCast")
 
 [node name="RhythmReticule" type="ReferenceRect" parent="PlayerUI"]
 layout_mode = 1
@@ -45,44 +40,14 @@ offset_bottom = 50.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="RedNote" type="ColorRect" parent="PlayerUI/RhythmReticule"]
-layout_mode = 1
-offset_right = 50.0
-offset_bottom = 50.0
-color = Color(1, 0, 0, 0.392157)
-
-[node name="GreenNote" type="ColorRect" parent="PlayerUI/RhythmReticule"]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -50.0
-offset_bottom = 50.0
-grow_horizontal = 0
-color = Color(0, 1, 0, 0.392157)
-
-[node name="YellowNote" type="ColorRect" parent="PlayerUI/RhythmReticule"]
-layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_top = -50.0
-offset_right = 50.0
-grow_vertical = 0
-color = Color(1, 1, 0, 0.392157)
-
-[node name="OrangeNote" type="ColorRect" parent="PlayerUI/RhythmReticule"]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -50.0
-offset_top = -50.0
-grow_horizontal = 0
-grow_vertical = 0
-color = Color(1, 0.560784, 0, 0.392157)
+[node name="TextureRect" type="TextureRect" parent="PlayerUI/RhythmReticule"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 99.0
+offset_bottom = 99.0
+texture = ExtResource("3_5c6kx")
+expand_mode = 2
 
 [node name="reticule" type="ColorRect" parent="PlayerUI"]
 layout_mode = 1
@@ -102,9 +67,9 @@ grow_vertical = 2
 layout_mode = 1
 anchors_preset = -1
 anchor_left = 0.5
-anchor_top = 0.6
+anchor_top = 0.55
 anchor_right = 0.5
-anchor_bottom = 0.6
+anchor_bottom = 0.55
 offset_left = -20.0
 offset_top = -11.5
 offset_right = 20.0
@@ -128,6 +93,5 @@ shape = SubResource("SphereShape3D_dr1ig")
 [node name="Marker3D" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 3)
 
-[connection signal="body_entered" from="ViewCast" to="." method="_on_view_cast_body_entered"]
-[connection signal="body_exited" from="ViewCast" to="." method="_on_view_cast_body_exited"]
+[connection signal="body_entered" from="ViewCast" to="PlayerUI" method="_on_view_cast_body_entered"]
 [connection signal="body_exited" from="ViewCast" to="PlayerUI" method="_on_view_cast_body_exited"]
