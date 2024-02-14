@@ -12,14 +12,6 @@ enum STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY {
 	IS_A_NORMIE
 }
 
-enum COLOR {
-	NONE,
-	RED,
-	BLUE,
-	GREEN,
-	YELLOW
-}
-
 const GRAVITY = 30.0
 const SPEED = 15.0
 const JUMP_VELOCITY = 15.0
@@ -47,7 +39,7 @@ const OFFSET: Vector3 = Vector3(1, 0, 0)
 @onready var camera: Camera3D = $SpringArm3D/PlayerCamera
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 var current_state: STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_A_NORMIE
-var chosen_color: COLOR = COLOR.NONE
+var chosen_color: Notes.COLOR = Notes.COLOR.NONE
 
 func _physics_process(delta):
 	
@@ -111,10 +103,10 @@ func _physics_process(delta):
 			if current_state != STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING:
 				current_state = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_A_NORMIE
 
-	$PlayerUI/RhythmReticule/Red.self_modulate = FULL_COLOR if chosen_color == COLOR.RED else TRANSLUCENT_COLOR
-	$PlayerUI/RhythmReticule/Blue.self_modulate = FULL_COLOR if chosen_color == COLOR.BLUE else TRANSLUCENT_COLOR
-	$PlayerUI/RhythmReticule/Green.self_modulate = FULL_COLOR if chosen_color == COLOR.GREEN else TRANSLUCENT_COLOR
-	$PlayerUI/RhythmReticule/Yellow.self_modulate = FULL_COLOR if chosen_color == COLOR.YELLOW else TRANSLUCENT_COLOR
+	$PlayerUI/RhythmReticule/Red.self_modulate = FULL_COLOR if chosen_color == Notes.COLOR.RED else TRANSLUCENT_COLOR
+	$PlayerUI/RhythmReticule/Blue.self_modulate = FULL_COLOR if chosen_color == Notes.COLOR.BLUE else TRANSLUCENT_COLOR
+	$PlayerUI/RhythmReticule/Green.self_modulate = FULL_COLOR if chosen_color == Notes.COLOR.GREEN else TRANSLUCENT_COLOR
+	$PlayerUI/RhythmReticule/Yellow.self_modulate = FULL_COLOR if chosen_color == Notes.COLOR.YELLOW else TRANSLUCENT_COLOR
 
 func change_reticule_color(color: Color):
 	ui.reticule.color = color
@@ -127,13 +119,15 @@ func _input(event):
 			player.rotation.x = clamp(player.rotation.x + event.relative.y * -0.005, look_up_max, look_down_max)
 			
 		if event.relative.x > 0 and event.relative.y < 0:
-			chosen_color = COLOR.BLUE
+			chosen_color = Notes.COLOR.BLUE
 		if event.relative.x < 0 and event.relative.y < 0:
-			chosen_color = COLOR.RED
+			chosen_color = Notes.COLOR.RED
 		if event.relative.x > 0 and event.relative.y > 0:
-			chosen_color = COLOR.YELLOW
+			chosen_color = Notes.COLOR.YELLOW
 		if event.relative.x < 0 and event.relative.y > 0:
-			chosen_color = COLOR.GREEN
+			chosen_color = Notes.COLOR.GREEN
+	if event.is_action_pressed("shoot"):
+		$PlayerUI/RhythmReticule/Notes.try_hit(chosen_color)
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE
 	if event.is_action_pressed(&"rhythm_game") and current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING:

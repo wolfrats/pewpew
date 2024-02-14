@@ -1,12 +1,16 @@
 class_name Note extends Control
 
-const DISTANCE: float = 300
-const SPEED: float = 1
+const DISTANCE: float = 2000
+const SPEED: float = 6
+const MIN: float = 0.975 * SPEED
+const MAX: float = 1.0 * SPEED
 
 @export var time: float = 0
 @export var start: Vector2 = Vector2(1, 1)
+@export var color: Notes.COLOR = Notes.COLOR.NONE
 
-static func spawn(direction):
+static func spawn(note_color):
+	var direction = Notes.DIRECTIONS[note_color]
 	var note: Note = preload("res://notes/note.tscn").instantiate()
 	note.flip_h = direction.x < 0
 	note.flip_v = direction.y < 0
@@ -20,6 +24,7 @@ static func spawn(direction):
 		note.material = Game.YELLOW_NOTE
 	note.start = -DISTANCE * direction
 	note.position = note.start
+	note.color = note_color
 	return note
 
 func _physics_process(delta):
@@ -27,3 +32,9 @@ func _physics_process(delta):
 	position = lerp(start, Vector2.ZERO, time / SPEED)
 	if time >= SPEED:
 		queue_free()
+
+func try_hit():
+	if time > MIN and time < MAX:
+		queue_free()
+		return true
+	return false
