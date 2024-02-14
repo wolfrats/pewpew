@@ -27,13 +27,13 @@ var target: Node3D = null
 var in_rhythm_game := false
 
 func _ready():
-	$RhythmTime.text = "Press %s to Rock!" %rhythm_game
+	$RhythmTime.text = "Press %s to Rock!" % rhythm_game
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _physics_process(_delta):
 	$RhythmTime.visible = is_locked_on
 	get_tree().call_group("items", "hide_label")
-	reticule.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED && !in_rhythm_game
+	reticule.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED && not in_rhythm_game
 	rhythm_game_reticule.visible = in_rhythm_game
 	
 	
@@ -60,7 +60,7 @@ func _physics_process(_delta):
 			target = r
 		_: 
 			reticule.color = RETICULE_COLOR["DEFAULT"]
-	is_locked_on = (lock_on_frames >= LOCK_ON_TIME && Input.is_action_pressed(&"ads") && reticule.color == RETICULE_COLOR["LOCK"]) || in_rhythm_game
+	is_locked_on = (lock_on_frames >= LOCK_ON_TIME && Input.is_action_pressed(&"ads")) || in_rhythm_game
 
 func _on_view_cast_body_entered(body):
 	if not self.items_visible.has(body):
@@ -70,9 +70,9 @@ func _input(event):
 	if event.is_action_pressed(&"cycle_selection"):
 		item_selected += 1
 	#! Not working
-	if Input.is_action_just_pressed(&"rhythm_game") && is_locked_on:
+	if event.is_action_pressed(&"rhythm_game") && is_locked_on:
 		in_rhythm_game = true
-	if Input.is_action_just_pressed(&"rhythm_game") && in_rhythm_game:
+	if event.is_action_pressed(&"rhythm_game") && in_rhythm_game:
 		is_locked_on = false
 		in_rhythm_game = false
 

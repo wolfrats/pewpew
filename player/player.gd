@@ -4,9 +4,11 @@ class_name Player
 const GRAVITY = 30.0
 const SPEED = 15.0
 const JUMP_VELOCITY = 15.0
+@export var max_health: float = 100
 
 @export var sync_pos = Vector3(0,0,0)
 @export var sync_rot = Vector3(0,0,0)
+@export var health: float = 100
 
 @export var look_up_max := deg_to_rad(-60)
 @export var look_down_max := deg_to_rad(60)
@@ -59,6 +61,8 @@ func _physics_process(delta):
 		rotation_degrees.y = lerpf(rotation_degrees.y, sync_rot.y, .5)
 		rotation_degrees.z = lerpf(rotation_degrees.z, sync_rot.z, .5)
 
+func hurt(damage: float):
+	Game.hurt_player(peer_id, damage)
 
 func _input(event):
 	#potential TODO - move input to the PlayerController.  Once there, we can turn this off if the player is locked on to prevent pulling away
