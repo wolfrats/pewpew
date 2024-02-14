@@ -1,20 +1,14 @@
-[gd_scene load_steps=10 format=3 uid="uid://br2tu0r2a281c"]
+[gd_scene load_steps=4 format=3 uid="uid://br2tu0r2a281c"]
 
-[ext_resource type="Script" path="res://player/camera.gd" id="1_oajap"]
+[ext_resource type="Script" path="res://player/player_controller.gd" id="1_fekbl"]
 [ext_resource type="PackedScene" uid="uid://ch321ysoiu1hv" path="res://UI/reticule.tscn" id="2_xpl5f"]
-[ext_resource type="Script" path="res://player/player_state_machine.gd" id="3_4h4sn"]
-[ext_resource type="Script" path="res://player/on_floor_state.gd" id="4_m3une"]
-[ext_resource type="Script" path="res://player/jumping_state.gd" id="5_kaufj"]
-[ext_resource type="Script" path="res://player/crouching_state.gd" id="6_w10c2"]
-[ext_resource type="Script" path="res://player/aiming_state.gd" id="7_rtsls"]
-[ext_resource type="Script" path="res://player/falling_state.gd" id="8_hbbo6"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_dr1ig"]
 radius = 5.0
 
 [node name="PlayerController" type="Node3D"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-script = ExtResource("1_oajap")
+script = ExtResource("1_fekbl")
 
 [node name="SpringArm3D" type="SpringArm3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 0)
@@ -111,29 +105,6 @@ offset_right = 20.0
 offset_bottom = 11.5
 grow_horizontal = 2
 grow_vertical = 2
-
-[node name="PlayerStateMachine" type="Node" parent="." node_paths=PackedStringArray("current_state")]
-script = ExtResource("3_4h4sn")
-current_state = NodePath("OnFloor")
-
-[node name="OnFloor" type="Node" parent="PlayerStateMachine" node_paths=PackedStringArray("is_jumping", "is_crouching", "is_falling", "is_aiming")]
-script = ExtResource("4_m3une")
-is_jumping = NodePath("../Jumping")
-is_crouching = NodePath("../Crouching")
-is_falling = NodePath("../Falling")
-is_aiming = NodePath("../Aiming")
-
-[node name="Jumping" type="Node" parent="PlayerStateMachine"]
-script = ExtResource("5_kaufj")
-
-[node name="Crouching" type="Node" parent="PlayerStateMachine"]
-script = ExtResource("6_w10c2")
-
-[node name="Aiming" type="Node" parent="PlayerStateMachine"]
-script = ExtResource("7_rtsls")
-
-[node name="Falling" type="Node" parent="PlayerStateMachine"]
-script = ExtResource("8_hbbo6")
 
 [node name="AimCast" type="RayCast3D" parent="."]
 transform = Transform3D(1, 0, -4.47035e-08, 0, 1, 0, 4.47035e-08, 0, 1, 1.5, 0, 0)
