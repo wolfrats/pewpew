@@ -8,6 +8,11 @@ const JUMP_VELOCITY = 10.0
 
 @export var sync_pos = Vector3(0,0,0)
 @export var sync_rot = Vector3(0,0,0)
+
+@export var base_damage: float = 10
+@export var perfect_multiplier: float = 2.0
+@export var bad_multiplier: float = 0.6
+
 @export var item_id = 0 :
 	set(value):
 		item_id = value
