@@ -10,9 +10,6 @@ const JUMP_VELOCITY = 15.0
 @export var sync_rot = Vector3(0,0,0)
 @export var health: float = 100
 
-@export var look_up_max := deg_to_rad(-60)
-@export var look_down_max := deg_to_rad(60)
-
 @export var peer_name : String : 
 	set(value):
 		peer_name = value
@@ -30,7 +27,7 @@ func _ready():
 	# Set process functions for current player.
 	var is_local = is_multiplayer_authority()
 	#Input.mouse_mode = Input.MOUSE_MODE_CAPTURED #for release yes
-	set_process_input(is_local)
+	
 	$Label3D.visible = not is_local
 	if is_local:
 		var pc = preload("res://player/player_controller.tscn").instantiate()
@@ -60,14 +57,6 @@ func _physics_process(delta):
 		rotation_degrees.x = lerpf(rotation_degrees.x, sync_rot.x, .5)
 		rotation_degrees.y = lerpf(rotation_degrees.y, sync_rot.y, .5)
 		rotation_degrees.z = lerpf(rotation_degrees.z, sync_rot.z, .5)
-
+		
 func hurt(damage: float):
 	Game.hurt_player(peer_id, damage)
-
-func _input(event):
-	#potential TODO - move input to the PlayerController.  Once there, we can turn this off if the player is locked on to prevent pulling away
-	if event is InputEventMouseMotion and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
-		rotation.y += event.relative.x * -0.005
-		rotation.x = clamp(rotation.x + event.relative.y * -0.005, look_up_max, look_down_max)
-	if event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE

@@ -1,5 +1,14 @@
 class_name PlayerController extends Node3D
 
+@export var look_up_max := deg_to_rad(-60)
+@export var look_down_max := deg_to_rad(60)
+
+enum STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY {
+	IS_LOCKED_IN,
+	IS_RHYTHM_GAMING,
+	IS_A_NORMIE
+}
+
 const DEFAULT_FOV = 88.3
 const DEFAULT_VIEW_DISTANCE = 3.0
 const DEFAULT_SPEED = 0.4
@@ -13,7 +22,6 @@ const OFFSET: Vector3 = Vector3(1, 0, 0)
 @onready var player: Player = $".."
 
 func _physics_process(_delta):
-	get_parent()
 	if Input.is_action_pressed("ads"):
 		$SpringArm3D.spring_length = lerpf($SpringArm3D.spring_length, ADS_VIEW_DISTANCE, ADS_SPEED)
 		$SpringArm3D/PlayerCamera.fov = lerpf($SpringArm3D/PlayerCamera.fov, ADS_FOV, ADS_SPEED)
@@ -22,3 +30,12 @@ func _physics_process(_delta):
 		$SpringArm3D/PlayerCamera.fov = lerpf($SpringArm3D/PlayerCamera.fov, DEFAULT_FOV, DEFAULT_SPEED)
 	if $PlayerUI.is_locked_on:
 		player.look_at($PlayerUI.target.global_position + (player.global_position - $SpringArm3D/PlayerCamera.global_position))
+
+func _input(event):
+	#potential TODO - move input to the PlayerController.  Once there, we can turn this off if the player is locked on to prevent pulling away
+	if event is InputEventMouseMotion and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		if not $PlayerUI.is_locked_on:
+			player.rotation.y += event.relative.x * -0.005
+			player.rotation.x = clamp(player.rotation.x + event.relative.y * -0.005, look_up_max, look_down_max)
+	if event.is_action_pressed("ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE

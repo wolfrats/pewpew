@@ -67,3 +67,9 @@ func pickup(item_id):
 	if not map.has_node(path):
 		return
 	map.get_node(path).taken = true
+	
+@rpc("call_remote", "any_peer", "unreliable")
+func hurt_player(id: int, damage: float):
+	if not players.has_node(str(id)):
+		return
+	players.get_node(str(id)).health -= damage
