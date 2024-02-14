@@ -61,34 +61,21 @@ func _physics_process(_delta):
 			target = r
 		_: 
 			reticule.color = RETICULE_COLOR["DEFAULT"]
-<<<<<<< HEAD
-	is_locked_on = (lock_on_frames >= LOCK_ON_TIME && Input.is_action_pressed(&"ads")) || in_rhythm_game
-=======
-	is_locked_on = (lock_on_frames >= LOCK_ON_TIME and Input.is_action_pressed(&"ads") and reticule.color == RETICULE_COLOR["LOCK"]) or in_rhythm_game
->>>>>>> dfcaff55053ee818ae7a4873c6c0cd437e882c1d
+
+	is_locked_on = (lock_on_frames >= LOCK_ON_TIME && Input.is_action_pressed(&"ads")) or in_rhythm_game
 
 func _on_view_cast_body_entered(body):
 	if not self.items_visible.has(body):
 		self.items_visible.append(body)
 
-func _input(event):
-	if Input.is_action_just_pressed(&"rhythm_game") && in_rhythm_game:
-		is_locked_on = false
-		in_rhythm_game = false
+func _input(event):		
 	if event.is_action_pressed(&"cycle_selection"):
 		item_selected += 1
-<<<<<<< HEAD
-	#! Not working
 	if event.is_action_pressed(&"rhythm_game") && is_locked_on:
 		in_rhythm_game = true
-	if event.is_action_pressed(&"rhythm_game") && in_rhythm_game:
-		is_locked_on = false
-		in_rhythm_game = false
-=======
-	if Input.is_action_just_pressed(&"rhythm_game") && is_locked_on:
+	if event.is_action_pressed(&"rhythm_game") && is_locked_on:
 		in_rhythm_game = true
 		lock_on_frames = 0
->>>>>>> dfcaff55053ee818ae7a4873c6c0cd437e882c1d
 
 func _on_view_cast_body_exited(body):
 	self.items_visible.pop_at(self.items_visible.find(body))
