@@ -10,10 +10,18 @@ enum COLOR {
 	YELLOW
 }
 
+enum NOTE_STATE {
+	MISS,
+	EARLY,
+	GOOD,
+	PERFECT,
+	LATE
+}
+
 var time: float = 0
 var note: int = 0
 
-signal hit(COLOR)
+signal hit(COLOR, NOTE_STATE)
 signal missed(COLOR)
 
 
@@ -27,7 +35,10 @@ func _physics_process(delta):
 		
 func try_hit(color):
 	for c in self.get_children():
-		if c.color == color and c.try_hit():
-			hit.emit(c.color)
-			return true
+		if c.color == color:
+			var hitstate = c.try_hit()
+			if hitstate != NOTE_STATE.MISS:
+				hit.emit(c.color, hitstate)
+				print(NOTE_STATE.keys()[hitstate])
+				return true
 	return false

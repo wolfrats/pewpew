@@ -1,9 +1,12 @@
 class_name Note extends Control
 
 const DISTANCE: float = 2000
-const SPEED: float = 6
-const MIN: float = 0.975 * SPEED
+const SPEED: float = 6 #seconds before note hits
+const MIN: float = 0.970 * SPEED
 const MAX: float = 1.0 * SPEED
+const TARGET: float = (MIN + MAX) / 2
+const PERFECT_TOLERANCE: float = 0.005 * SPEED
+const GOOD_TOLERANCE: float = 0.007 * SPEED
 
 @export var time: float = 0
 @export var start: Vector2 = Vector2(1, 1)
@@ -36,5 +39,13 @@ func _physics_process(delta):
 func try_hit():
 	if time > MIN and time < MAX:
 		queue_free()
-		return true
-	return false
+		var offset = absf(time - TARGET)
+		if offset < PERFECT_TOLERANCE:
+			return Notes.NOTE_STATE.PERFECT
+		if offset < GOOD_TOLERANCE:
+			return Notes.NOTE_STATE.GOOD
+		if time > TARGET:
+			return Notes.NOTE_STATE.LATE
+		else:
+			return Notes.NOTE_STATE.EARLY
+	return Notes.NOTE_STATE.MISS
