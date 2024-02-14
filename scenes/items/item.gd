@@ -46,6 +46,7 @@ func _physics_process(delta):
 		rotation_degrees.z = lerpf(rotation_degrees.z, sync_rot.z, .5)
 		$Label3D.global_position = global_position + (Vector3.UP * 2)
 		visible = not taken
+		$CollisionShape3D.disabled = taken
 
 func hide_label():
 	$Label3D.visible = false

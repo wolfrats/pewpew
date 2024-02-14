@@ -82,7 +82,7 @@ func _physics_process(delta):
 		var r when r is Item:
 			change_reticule_color(ui.RETICULE_COLOR["ITEM"])
 			raycast_target.show_label()
-			if Input.is_action_just_pressed(&"pick_up"):
+			if Input.is_action_just_pressed(&"pick_up") and not raycast_target.taken:
 				Game.pickup.rpc(raycast_target.item_id)
 		var r when r is Player:
 			if current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING:
