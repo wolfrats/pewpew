@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   height="82"
+   width="82"
+   version="1.1"
+   id="svg4"
+   sodipodi:docname="reticule_red.svg"
+   inkscape:version="1.3.2 (091e20e, 2023-11-25, custom)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview4"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="6.5611111"
+     inkscape:cx="24.614733"
+     inkscape:cy="61.117697"
+     inkscape:window-width="1350"
+     inkscape:window-height="1212"
+     inkscape:window-x="2304"
+     inkscape:window-y="149"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="svg4" />
+  <defs
+     id="defs1" />
+  <polygon
+     style="fill:#da1c1c;fill-opacity:0.5;stroke:#000000;paint-order:stroke"
+     points="40,40 0,40 40,80 80,80 80,40 40,0 "
+     id="polygon1"
+     transform="matrix(1.0035842,0,0,1.0036234,1.211461,1.211453)" />
+</svg>

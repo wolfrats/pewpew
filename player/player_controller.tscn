@@ -1,8 +1,10 @@
-[gd_scene load_steps=5 format=3 uid="uid://br2tu0r2a281c"]
+[gd_scene load_steps=7 format=3 uid="uid://br2tu0r2a281c"]
 
 [ext_resource type="Script" path="res://player/player_controller.gd" id="1_fekbl"]
 [ext_resource type="PackedScene" uid="uid://ch321ysoiu1hv" path="res://UI/reticule.tscn" id="2_xpl5f"]
-[ext_resource type="Texture2D" uid="uid://w2wkiyxpsrr1" path="res://UI/reticule.svg" id="3_5c6kx"]
+[ext_resource type="Texture2D" uid="uid://w2wkiyxpsrr1" path="res://textures/reticule.svg" id="3_yx5fh"]
+[ext_resource type="Script" path="res://player/notes.gd" id="4_k2fmj"]
+[ext_resource type="PackedScene" uid="uid://dnf5sbeocd8ux" path="res://notes/note.tscn" id="4_vr6q8"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_dr1ig"]
 radius = 5.0
@@ -42,11 +44,9 @@ grow_vertical = 2
 
 [node name="TextureRect" type="TextureRect" parent="PlayerUI/RhythmReticule"]
 layout_mode = 0
-offset_left = 1.0
-offset_top = 1.0
-offset_right = 99.0
-offset_bottom = 99.0
-texture = ExtResource("3_5c6kx")
+offset_right = 100.0
+offset_bottom = 100.0
+texture = ExtResource("3_yx5fh")
 expand_mode = 2
 
 [node name="reticule" type="ColorRect" parent="PlayerUI"]
@@ -76,6 +76,20 @@ offset_right = 20.0
 offset_bottom = 11.5
 grow_horizontal = 2
 grow_vertical = 2
+
+[node name="Notes" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("4_k2fmj")
+
+[node name="Note" parent="Notes" instance=ExtResource("4_vr6q8")]
+layout_mode = 1
+offset_left = 825.0
+offset_top = 374.0
+offset_right = 825.0
+offset_bottom = 374.0
 
 [node name="AimCast" type="RayCast3D" parent="."]
 transform = Transform3D(1, 0, -4.47035e-08, 0, 1, 0, 4.47035e-08, 0, 1, 1.5, 0, 0)

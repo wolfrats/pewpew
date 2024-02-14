@@ -1,0 +1,31 @@
+[gd_scene load_steps=5 format=3 uid="uid://dnf5sbeocd8ux"]
+
+[ext_resource type="Script" path="res://notes/note.gd" id="1_56vmr"]
+[ext_resource type="Shader" path="res://notes/note.gdshader" id="1_cp3he"]
+[ext_resource type="Texture2D" uid="uid://cnsj0g8cw2gjt" path="res://textures/note.svg" id="1_jhgk3"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_j4e1e"]
+shader = ExtResource("1_cp3he")
+shader_parameter/original_0 = Color(1, 1, 1, 0.498039)
+shader_parameter/original_1 = Color(0.505882, 0.505882, 0.505882, 1)
+shader_parameter/replace_0 = Color(1, 0, 0, 1)
+shader_parameter/replace_1 = Color(0, 0, 0, 1)
+
+[node name="Note" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_56vmr")
+
+[node name="TextureRect" type="TextureRect" parent="."]
+material = SubResource("ShaderMaterial_j4e1e")
+layout_mode = 0
+offset_left = -29.0
+offset_top = -32.0
+offset_right = 33.0
+offset_bottom = 30.0
+scale = Vector2(0.05, 0.05)
+texture = ExtResource("1_jhgk3")
