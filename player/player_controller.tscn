@@ -1,7 +1,8 @@
-[gd_scene load_steps=4 format=3 uid="uid://br2tu0r2a281c"]
+[gd_scene load_steps=5 format=3 uid="uid://br2tu0r2a281c"]
 
 [ext_resource type="Script" path="res://player/player_controller.gd" id="1_fekbl"]
 [ext_resource type="PackedScene" uid="uid://ch321ysoiu1hv" path="res://UI/reticule.tscn" id="2_xpl5f"]
+[ext_resource type="Texture2D" uid="uid://w2wkiyxpsrr1" path="res://UI/reticule.svg" id="3_5c6kx"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_dr1ig"]
 radius = 5.0
@@ -39,44 +40,14 @@ offset_bottom = 50.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="RedNote" type="ColorRect" parent="PlayerUI/RhythmReticule"]
-layout_mode = 1
-offset_right = 50.0
-offset_bottom = 50.0
-color = Color(1, 0, 0, 0.392157)
-
-[node name="GreenNote" type="ColorRect" parent="PlayerUI/RhythmReticule"]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -50.0
-offset_bottom = 50.0
-grow_horizontal = 0
-color = Color(0, 1, 0, 0.392157)
-
-[node name="YellowNote" type="ColorRect" parent="PlayerUI/RhythmReticule"]
-layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_top = -50.0
-offset_right = 50.0
-grow_vertical = 0
-color = Color(1, 1, 0, 0.392157)
-
-[node name="OrangeNote" type="ColorRect" parent="PlayerUI/RhythmReticule"]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -50.0
-offset_top = -50.0
-grow_horizontal = 0
-grow_vertical = 0
-color = Color(1, 0.560784, 0, 0.392157)
+[node name="TextureRect" type="TextureRect" parent="PlayerUI/RhythmReticule"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 99.0
+offset_bottom = 99.0
+texture = ExtResource("3_5c6kx")
+expand_mode = 2
 
 [node name="reticule" type="ColorRect" parent="PlayerUI"]
 layout_mode = 1
