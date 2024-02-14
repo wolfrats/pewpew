@@ -135,6 +135,7 @@ func _input(event):
 	if event.is_action_pressed(&"rhythm_game") && current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_LOCKED_IN:
 		current_state = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING
 		lock_on_frames = 0
+		$PlayerUI/RhythmReticule/Notes.restart()
 
 
 func _on_view_cast_body_entered(body):
