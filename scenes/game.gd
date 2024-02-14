@@ -10,14 +10,26 @@ const IP_ADDRESS: String = "127.0.0.1"
 @onready var players : Node = main.get_node("Players")
 @onready var pickup_key = InputMap.action_get_events(&"pick_up")[0].as_text().replace(" (Physical)", "")
 
+@onready var RED_NOTE = preload("res://notes/note_material.tres").duplicate()
+@onready var BLUE_NOTE = preload("res://notes/note_material.tres").duplicate()
+@onready var GREEN_NOTE = preload("res://notes/note_material.tres").duplicate()
+@onready var YELLOW_NOTE = preload("res://notes/note_material.tres").duplicate()
+
 var menu : Control = null
 var map : Node = null
 var player_name : String = ""
 var curr_item_id = 0
 
+
+
 func _ready():
 	menu = preload("res://scenes/menu.tscn").instantiate()
 	main.add_child(menu)
+	
+	RED_NOTE.set("shader_parameter/replace_0", Color(1, 0, 0, 0.9))
+	BLUE_NOTE.set("shader_parameter/replace_0", Color(0, 0, 1, 0.9))
+	GREEN_NOTE.set("shader_parameter/replace_0", Color(0, 1, 0, 0.9))
+	YELLOW_NOTE.set("shader_parameter/replace_0", Color(1, 1, 0, 0.9))
 	
 	# if multiplayer.is_server():
 	multiplayer.peer_connected.connect(spawn_player)

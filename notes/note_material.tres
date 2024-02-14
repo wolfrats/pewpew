@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3 uid="uid://epj5om4nm0eq"]
+
+[ext_resource type="Shader" path="res://notes/note.gdshader" id="1_gnw65"]
+
+[resource]
+shader = ExtResource("1_gnw65")
+shader_parameter/original_0 = Color(1, 1, 1, 0.498039)
+shader_parameter/original_1 = Color(0.505882, 0.505882, 0.505882, 1)
+shader_parameter/replace_0 = Color(1, 0, 0, 1)
+shader_parameter/replace_1 = Color(0, 0, 0, 1)

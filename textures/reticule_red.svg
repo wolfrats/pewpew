@@ -20,7 +20,7 @@
      inkscape:pagecheckerboard="0"
      inkscape:deskcolor="#d1d1d1"
      inkscape:zoom="6.5611111"
-     inkscape:cx="24.614733"
+     inkscape:cx="24.46232"
      inkscape:cy="61.117697"
      inkscape:window-width="1350"
      inkscape:window-height="1212"
@@ -31,7 +31,7 @@
   <defs
      id="defs1" />
   <polygon
-     style="fill:#da1c1c;fill-opacity:0.5;stroke:#000000;paint-order:stroke"
+     style="fill:#da1c1c;fill-opacity:1;stroke:#000000;paint-order:stroke"
      points="40,40 0,40 40,80 80,80 80,40 40,0 "
      id="polygon1"
      transform="matrix(1.0035842,0,0,1.0036234,1.211461,1.211453)" />
