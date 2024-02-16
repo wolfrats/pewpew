@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cgndl4hy221iq"
+path="res://.godot/imported/Roof_house01.obj-50c242181559565f433af15de2e26973.mesh"
+
+[deps]
+
+files=["res://.godot/imported/Roof_house01.obj-50c242181559565f433af15de2e26973.mesh"]
+
+source_file="res://vendor/zsky2000/Modular_HousesPack/House_01/OBJ/Roof_house01.obj"
+dest_files=["res://.godot/imported/Roof_house01.obj-50c242181559565f433af15de2e26973.mesh", "res://.godot/imported/Roof_house01.obj-50c242181559565f433af15de2e26973.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

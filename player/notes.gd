@@ -27,7 +27,7 @@ signal missed(COLOR)
 signal track_ended
 
 func _ready():
-	restart()
+	pass
 	
 func _physics_process(delta):
 	time += delta

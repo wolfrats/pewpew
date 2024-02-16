@@ -9,7 +9,7 @@
 [sub_resource type="SphereShape3D" id="SphereShape3D_dr1ig"]
 radius = 5.0
 
-[node name="PlayerController" type="Node3D" groups=["real_player"]]
+[node name="PlayerController" type="Node3D"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 script = ExtResource("1_fekbl")
 
@@ -21,6 +21,7 @@ margin = 0.5
 [node name="PlayerCamera" type="Camera3D" parent="SpringArm3D"]
 current = true
 fov = 88.2881
+near = 0.25
 
 [node name="PlayerUI" parent="." node_paths=PackedStringArray("reticule", "rhythm_game_reticule", "aim_cast", "view_cast") instance=ExtResource("2_xpl5f")]
 reticule = NodePath("reticule")

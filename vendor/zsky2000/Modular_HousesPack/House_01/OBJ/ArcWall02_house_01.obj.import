@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://juby0wy2rxk7"
+path="res://.godot/imported/ArcWall02_house_01.obj-e70fd0996a12d5f9e9ae7c20280c320e.mesh"
+
+[deps]
+
+files=["res://.godot/imported/ArcWall02_house_01.obj-e70fd0996a12d5f9e9ae7c20280c320e.mesh"]
+
+source_file="res://vendor/zsky2000/Modular_HousesPack/House_01/OBJ/ArcWall02_house_01.obj"
+dest_files=["res://.godot/imported/ArcWall02_house_01.obj-e70fd0996a12d5f9e9ae7c20280c320e.mesh", "res://.godot/imported/ArcWall02_house_01.obj-e70fd0996a12d5f9e9ae7c20280c320e.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

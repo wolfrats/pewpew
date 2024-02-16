@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://5uxmt2urfnbt"
+path="res://.godot/imported/Pipe01_house4.obj-21f514a6dc50164f95e8bcaf0a477aae.mesh"
+
+[deps]
+
+files=["res://.godot/imported/Pipe01_house4.obj-21f514a6dc50164f95e8bcaf0a477aae.mesh"]
+
+source_file="res://vendor/zsky2000/Modular_HousesPack/House_04/OBJ/Pipe01_house4.obj"
+dest_files=["res://.godot/imported/Pipe01_house4.obj-21f514a6dc50164f95e8bcaf0a477aae.mesh", "res://.godot/imported/Pipe01_house4.obj-21f514a6dc50164f95e8bcaf0a477aae.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false
