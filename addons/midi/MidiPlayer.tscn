@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://bwa8kwscheij1"]
+
+[ext_resource type="Script" path="res://addons/midi/MidiPlayer.gd" id="1"]
+
+[node name="MidiPlayer" type="Node"]
+script = ExtResource("1")

@@ -7,7 +7,7 @@ var lock_on_frames: int = 0
 var items_visible: Array = []
 var item_selected: int = 0
 
-enum STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY {
+enum PLAYER_STATE {
 	IS_LOCKED_IN,
 	IS_RHYTHM_GAMING,
 	IS_A_NORMIE
@@ -39,7 +39,7 @@ const OFFSET: Vector3 = Vector3(1, 0, 0)
 @onready var ui: PlayerUI = $PlayerUI
 @onready var camera: Camera3D = $SpringArm3D/PlayerCamera
 @onready var spring_arm: SpringArm3D = $SpringArm3D
-var current_state: STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_A_NORMIE
+var current_state: PLAYER_STATE = PLAYER_STATE.IS_A_NORMIE
 var chosen_color: Notes.COLOR = Notes.COLOR.NONE
 
 func _physics_process(delta):
@@ -62,7 +62,7 @@ func _physics_process(delta):
 	#player.sync_pos = global_position
 	#player.move_and_slide()
 	get_tree().call_group("items", "hide_label")
-	if current_state != STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_LOCKED_IN:
+	if current_state != PLAYER_STATE.IS_LOCKED_IN:
 		lock_on_frames = max(lock_on_frames - LOCK_ON_DECAY, 0)
 	
 	if Input.is_action_pressed("ads"):
@@ -71,9 +71,9 @@ func _physics_process(delta):
 	else:
 		spring_arm.spring_length = lerpf(spring_arm.spring_length, DEFAULT_VIEW_DISTANCE, DEFAULT_SPEED)
 		camera.fov = lerpf(camera.fov, DEFAULT_FOV, DEFAULT_SPEED)
-	if current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_LOCKED_IN || current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING:
+	if current_state == PLAYER_STATE.IS_LOCKED_IN || current_state == PLAYER_STATE.IS_RHYTHM_GAMING:
 		player.look_at(ui.target.global_position + (player.global_position - camera.global_position))
-	if current_state != STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_LOCKED_IN:
+	if current_state != PLAYER_STATE.IS_LOCKED_IN:
 		lock_on_frames = max(lock_on_frames - LOCK_ON_DECAY, 0)
 
 	var raycast_target = aim_cast.get_collider()
@@ -89,19 +89,19 @@ func _physics_process(delta):
 			if Input.is_action_just_pressed(&"pick_up") and not raycast_target.taken:
 				Game.pickup.rpc(raycast_target.item_id)
 		var r when r is Player:
-			if not current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING:
+			if not current_state == PLAYER_STATE.IS_RHYTHM_GAMING:
 				if Input.is_action_pressed(&"ads"):
 					lock_on_frames = min(lock_on_frames + LOCK_ON_SPEED, LOCK_ON_TIME)
 				change_reticule_color(ui.RETICULE_COLOR["ENEMY" if lock_on_frames < LOCK_ON_TIME else "LOCK"])
 				if lock_on_frames >= LOCK_ON_TIME && Input.is_action_pressed(&"ads"):
-					current_state = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_LOCKED_IN
+					current_state = PLAYER_STATE.IS_LOCKED_IN
 				elif Input.is_action_just_released(&"ads"):
-					current_state = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_A_NORMIE
+					current_state = PLAYER_STATE.IS_A_NORMIE
 				ui.target = r
 		_: 
 			change_reticule_color(ui.RETICULE_COLOR["DEFAULT"])
-			if current_state != STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING:
-				current_state = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_A_NORMIE
+			if current_state != PLAYER_STATE.IS_RHYTHM_GAMING:
+				current_state = PLAYER_STATE.IS_A_NORMIE
 
 	$PlayerUI/RhythmReticule/Red.self_modulate = FULL_COLOR if chosen_color == Notes.COLOR.RED else TRANSLUCENT_COLOR
 	$PlayerUI/RhythmReticule/Blue.self_modulate = FULL_COLOR if chosen_color == Notes.COLOR.BLUE else TRANSLUCENT_COLOR
@@ -118,7 +118,7 @@ func _input(event):
 		if item_selected >= items_visible.size():
 			item_selected = 0
 	if event is InputEventMouseMotion and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
-		if current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_A_NORMIE:
+		if current_state == PLAYER_STATE.IS_A_NORMIE:
 			player.rotation.y += event.relative.x * -0.005
 			player.rotation.x = clamp(player.rotation.x + event.relative.y * -0.005, look_up_max, look_down_max)
 		if event.relative.x > 0 and event.relative.y < 0:
@@ -129,14 +129,14 @@ func _input(event):
 			chosen_color = Notes.COLOR.YELLOW
 		if event.relative.x < 0 and event.relative.y > 0:
 			chosen_color = Notes.COLOR.GREEN
-	if event.is_action_pressed("shoot"):
+	if event.is_action_pressed(&"shoot"):
 		$PlayerUI/RhythmReticule/Notes.try_hit(chosen_color)
-	if event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed(&"ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE
-	if event.is_action_pressed(&"rhythm_game") and current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING:
-		current_state = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_A_NORMIE
-	if event.is_action_pressed(&"rhythm_game") && current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_LOCKED_IN:
-		current_state = STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING
+	if event.is_action_pressed(&"rhythm_game") and current_state == PLAYER_STATE.IS_RHYTHM_GAMING:
+		current_state = PLAYER_STATE.IS_A_NORMIE
+	if event.is_action_pressed(&"rhythm_game") && current_state == PLAYER_STATE.IS_LOCKED_IN:
+		current_state = PLAYER_STATE.IS_RHYTHM_GAMING
 		lock_on_frames = 0
 		$PlayerUI/RhythmReticule/Notes.restart()
 

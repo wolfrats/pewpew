@@ -4,7 +4,8 @@ class_name Player
 const GRAVITY = 30.0
 const SPEED = 15.0
 const JUMP_VELOCITY = 15.0
-@export var max_health: float = 100
+
+@export var score: int = 0
 
 @export var sync_pos = Vector3(0,0,0)
 @export var sync_rot = Vector3(0,0,0)

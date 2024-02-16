@@ -1,6 +1,6 @@
 # Main menu
 extends Control
-
+#TODO - have the connect button be two buttons: Death Match and BR.  Depending on which one is hit sets Game.active_game_mode
 func _ready():
 	if OS.has_feature("dedicated_server"):
 		var peer = WebSocketMultiplayerPeer.new()

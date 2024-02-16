@@ -26,7 +26,7 @@ var target: Node3D = null
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _physics_process(_delta):
-	$RhythmTime.visible = player_controller.current_state != player_controller.STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_A_NORMIE
-	reticule.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and player_controller.current_state != player_controller.STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING
-	rhythm_game_reticule.visible = player_controller.current_state == player_controller.STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING
-	$RhythmTime.text = "Press %s to Rock!" % rhythm_game if player_controller.current_state == player_controller.STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_LOCKED_IN else "Press %s to Bail Out!" %rhythm_game
+	$RhythmTime.visible = player_controller.current_state != player_controller.PLAYER_STATE.IS_A_NORMIE
+	reticule.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and player_controller.current_state != player_controller.PLAYER_STATE.IS_RHYTHM_GAMING
+	rhythm_game_reticule.visible = player_controller.current_state == player_controller.PLAYER_STATE.IS_RHYTHM_GAMING
+	$RhythmTime.text = "Press %s to Rock!" % rhythm_game if player_controller.current_state == player_controller.PLAYER_STATE.IS_LOCKED_IN else "Press %s to Bail Out!" %rhythm_game

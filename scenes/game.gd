@@ -5,6 +5,13 @@ extends Node
 
 const PORT : int = 13370
 const IP_ADDRESS: String = "127.0.0.1"
+const max_health: float = 100
+#ammount of kills needed to win death match
+const max_score = 30
+# how long the server will wait after the first player joins BR before starting in seconds
+const game_timer = 20.0
+#how many players are allowed in a game (maybe should differentiate between death match and br)
+const max_players = 30
 
 @onready var main : Node = get_tree().root.get_node("Main")
 @onready var players : Node = main.get_node("Players")
@@ -19,6 +26,15 @@ var menu : Control = null
 var map : Node = null
 var player_name : String = ""
 var curr_item_id = 0
+
+enum GAME_TYPES {
+	BATTLE_ROYALE,
+	DEATH_MATCH
+}
+
+var active_game_type: GAME_TYPES = GAME_TYPES.BATTLE_ROYALE
+
+
 
 
 
@@ -62,6 +78,7 @@ func remove_player(id: int):
 	if not players.has_node(str(id)):
 		return
 	players.get_node(str(id)).queue_free()
+	#we should probably check the length of the array of nodes in the real_player group.  If it's ever 0, that means all real players left and we should kill the game
 	
 func get_player_name(id: int) -> String:
 	if not players.has_node(str(id)):
@@ -85,3 +102,26 @@ func hurt_player(id: int, damage: float):
 	if not players.has_node(str(id)):
 		return
 	players.get_node(str(id)).health -= damage
+
+#we're assuming players can only die by other players; no hazards or storm
+@rpc("call_remote", "any_peer", "reliable")
+func die(dead_id: int, killer_id: int):
+	var dead_guy = players.get_node(str(dead_id))
+	#TODO - add a dead state to the player controller; when in dead state, make their player invisible; set it to true here
+	#Other option: have a physics process on the player that turns them invisible if their healh is less than or equal to 0
+	match active_game_type:
+		GAME_TYPES.DEATH_MATCH:
+			#move dead_guy to some other point on the map
+			dead_guy.health = max_health
+			#set the dead state to false or don't do anything if being visible is dependent on health > 0
+			var killer_score = players.get_node(str(dead_id)).score
+			killer_score += 1
+			if killer_score >= max_score:
+				and_the_winner_is(killer_id)
+		GAME_TYPES.BATTLE_ROYALE:
+			pass # take dead_guy's camera and attach it to the player who killed them; not sure what to do when that next player dies; culminates in a and_the_winner_is call
+
+func and_the_winner_is(winner_id: int):
+	#get all nodes in the real_player group (player_controller) display a win screen for the winner and loss screen for everyone else
+	#after x seconds, kick everyone back out to the menu
+	pass
