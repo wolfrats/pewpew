@@ -22,7 +22,6 @@ class_name PlayerUI
 @onready var rhythm_game = InputMap.action_get_events(&"rhythm_game")[0].as_text().replace(" (Physical)", "")
 @onready var player_controller = $".."
 
-var item_selected: int = 0
 var target: Node3D = null
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
@@ -31,7 +30,3 @@ func _physics_process(_delta):
 	reticule.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and player_controller.current_state != player_controller.STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING
 	rhythm_game_reticule.visible = player_controller.current_state == player_controller.STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_RHYTHM_GAMING
 	$RhythmTime.text = "Press %s to Rock!" % rhythm_game if player_controller.current_state == player_controller.STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_LOCKED_IN else "Press %s to Bail Out!" %rhythm_game
-
-func _input(event):		
-	if event.is_action_pressed(&"cycle_selection"):
-		item_selected += 1

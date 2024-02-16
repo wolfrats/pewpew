@@ -5,6 +5,7 @@ class_name PlayerController extends Node3D
 
 var lock_on_frames: int = 0
 var items_visible: Array = []
+var item_selected: int = 0
 
 enum STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY {
 	IS_LOCKED_IN,
@@ -75,12 +76,11 @@ func _physics_process(delta):
 	if current_state != STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_LOCKED_IN:
 		lock_on_frames = max(lock_on_frames - LOCK_ON_DECAY, 0)
 
-	var raycast_target = aim_cast.get_collider()		
-	if (raycast_target == null or raycast_target is Terrain3D) and items_visible.size() > ui.item_selected:
-		raycast_target = ui.items_visible[ui.item_selected]
+	var raycast_target = aim_cast.get_collider()
+	if (raycast_target == null or raycast_target is Terrain3D) and items_visible.size() > item_selected:
+		raycast_target = items_visible[item_selected]
 	
-	if ui.item_selected >= items_visible.size():
-		ui.item_selected = 0
+
 
 	match raycast_target:
 		var r when r is Item:
@@ -113,11 +113,14 @@ func change_reticule_color(color: Color):
 
 
 func _input(event):
+	if event.is_action_pressed(&"cycle_selection"):
+		item_selected += 1
+		if item_selected >= items_visible.size():
+			item_selected = 0
 	if event is InputEventMouseMotion and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 		if current_state == STATE_BUT_NOT_ACTUALLY_BUT_ACTUALLY.IS_A_NORMIE:
 			player.rotation.y += event.relative.x * -0.005
 			player.rotation.x = clamp(player.rotation.x + event.relative.y * -0.005, look_up_max, look_down_max)
-			
 		if event.relative.x > 0 and event.relative.y < 0:
 			chosen_color = Notes.COLOR.BLUE
 		if event.relative.x < 0 and event.relative.y < 0:
@@ -139,8 +142,8 @@ func _input(event):
 
 
 func _on_view_cast_body_entered(body):
-	if not self.items_visible.has(body):
-		self.items_visible.append(body)
+	if not items_visible.has(body):
+		items_visible.append(body)
 
 func _on_view_cast_body_exited(body):
-	self.items_visible.pop_at(self.items_visible.find(body))
+	items_visible.pop_at(items_visible.find(body))
