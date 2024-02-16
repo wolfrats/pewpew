@@ -1,0 +1,71 @@
+[gd_scene load_steps=7 format=3 uid="uid://d3advels4bkvt"]
+
+[ext_resource type="Script" path="res://scenes/buildings/building1.gd" id="1_eb031"]
+[ext_resource type="ArrayMesh" uid="uid://ctvisrruxqbmh" path="res://vendor/zsky2000/Modular_HousesPack/House_01/OBJ/Window03_house01.obj" id="1_k3bf7"]
+[ext_resource type="ArrayMesh" uid="uid://cgndl4hy221iq" path="res://vendor/zsky2000/Modular_HousesPack/House_01/OBJ/Roof_house01.obj" id="2_u63wc"]
+[ext_resource type="ArrayMesh" uid="uid://b6lrqhcjjxaon" path="res://vendor/zsky2000/Modular_HousesPack/House_01/OBJ/UpperWall01_house01.obj" id="3_aor4f"]
+[ext_resource type="ArrayMesh" uid="uid://cdspxmx4wtliw" path="res://vendor/zsky2000/Modular_HousesPack/House_01/OBJ/Wall03_house01.obj" id="4_q1hrm"]
+[ext_resource type="ArrayMesh" uid="uid://dhpxktodtxqcm" path="res://vendor/zsky2000/Modular_HousesPack/House_01/OBJ/Wall_house01.obj" id="5_e0u2g"]
+
+[node name="Building1" type="Node3D"]
+script = ExtResource("1_eb031")
+
+[node name="Window03House01" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.54561, 1.62073, 3.64448)
+mesh = ExtResource("1_k3bf7")
+
+[node name="RoofHouse01" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.869859, 5, 2.39438)
+mesh = ExtResource("2_u63wc")
+
+[node name="RoofHouse03" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1, 0, 8.74228e-08, 0, 1, 0, -8.74228e-08, 0, -1, 4.38014, 5, 2.39438)
+mesh = ExtResource("2_u63wc")
+
+[node name="RoofHouse02" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.869859, 5, 4.64438)
+mesh = ExtResource("2_u63wc")
+
+[node name="RoofHouse04" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1, 0, 8.74228e-08, 0, 1, 0, -8.74228e-08, 0, -1, 4.38014, 5, 4.64438)
+mesh = ExtResource("2_u63wc")
+
+[node name="UpperWall01House01" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, 0, -1, 0, 1, 0, 1, 0, -4.37114e-08, 2.94463, 4.75, 1.20223)
+mesh = ExtResource("3_aor4f")
+
+[node name="UpperWall01House02" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 0.444634, 4.75, 1.20223)
+mesh = ExtResource("3_aor4f")
+
+[node name="UpperWall01House03" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 0.444634, 4.75, 5.70223)
+mesh = ExtResource("3_aor4f")
+
+[node name="UpperWall01House04" type="MeshInstance3D" parent="."]
+transform = Transform3D(1.31134e-07, 0, -1, 0, 1, 0, 1, 0, 1.31134e-07, 2.94463, 4.75, 5.70223)
+mesh = ExtResource("3_aor4f")
+
+[node name="Wall03House01" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 4.18322, 0.5, 5.89695)
+mesh = ExtResource("4_q1hrm")
+
+[node name="Wall03House03" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -0.316783, 0.5, 5.89695)
+mesh = ExtResource("4_q1hrm")
+
+[node name="Wall03House02" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, -2.81678, 0.5, 3.39695)
+mesh = ExtResource("4_q1hrm")
+
+[node name="WallHouse01" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1.25, 0, -1, 0, -4.37114e-08, -1.75, 2, 1.25)
+mesh = ExtResource("5_e0u2g")
+
+[node name="WallHouse03" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1.25, 0, -1, 0, -4.37114e-08, 0.75, 2, 1.25)
+mesh = ExtResource("5_e0u2g")
+
+[node name="WallHouse04" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1.25, 0, -1, 0, -4.37114e-08, 5.5, 2, 1.25)
+mesh = ExtResource("5_e0u2g")

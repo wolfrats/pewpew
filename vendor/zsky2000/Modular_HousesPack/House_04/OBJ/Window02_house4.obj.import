@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bwglbyoy0dieq"
+path="res://.godot/imported/Window02_house4.obj-ecc7f95bf670ae7d87a51a43ed6ff85c.mesh"
+
+[deps]
+
+files=["res://.godot/imported/Window02_house4.obj-ecc7f95bf670ae7d87a51a43ed6ff85c.mesh"]
+
+source_file="res://vendor/zsky2000/Modular_HousesPack/House_04/OBJ/Window02_house4.obj"
+dest_files=["res://.godot/imported/Window02_house4.obj-ecc7f95bf670ae7d87a51a43ed6ff85c.mesh", "res://.godot/imported/Window02_house4.obj-ecc7f95bf670ae7d87a51a43ed6ff85c.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

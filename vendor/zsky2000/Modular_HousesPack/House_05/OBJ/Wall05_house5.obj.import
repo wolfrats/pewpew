@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cf2mky4lugx1a"
+path="res://.godot/imported/Wall05_house5.obj-0702e28ca6ca76d054d34add96d5557f.mesh"
+
+[deps]
+
+files=["res://.godot/imported/Wall05_house5.obj-0702e28ca6ca76d054d34add96d5557f.mesh"]
+
+source_file="res://vendor/zsky2000/Modular_HousesPack/House_05/OBJ/Wall05_house5.obj"
+dest_files=["res://.godot/imported/Wall05_house5.obj-0702e28ca6ca76d054d34add96d5557f.mesh", "res://.godot/imported/Wall05_house5.obj-0702e28ca6ca76d054d34add96d5557f.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false
