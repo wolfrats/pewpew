@@ -130,7 +130,8 @@ func _input(event):
 		if event.relative.x < 0 and event.relative.y > 0:
 			chosen_color = Notes.COLOR.GREEN
 	if event.is_action_pressed(&"shoot"):
-		$PlayerUI/RhythmReticule/Notes.try_hit(chosen_color)
+		if $PlayerUI/RhythmReticule/Notes.try_hit(chosen_color) and ui.target != null:
+			ui.target.hurt(1)
 	if event.is_action_pressed(&"ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE
 	if event.is_action_pressed(&"rhythm_game") and current_state == PLAYER_STATE.IS_RHYTHM_GAMING:

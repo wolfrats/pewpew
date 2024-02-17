@@ -25,6 +25,8 @@ const SPAWN_HEIGHT: float = 300
 		name = str(peer_id)
 		set_multiplayer_authority(peer_id)
 
+var last_hit: int = 0
+
 @onready var pickup_timer: int = 0
 
 func _ready():

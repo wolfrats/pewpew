@@ -101,7 +101,9 @@ func pickup(item_id):
 func hurt_player(id: int, damage: float):
 	if not players.has_node(str(id)):
 		return
-	players.get_node(str(id)).health -= damage
+	var p = players.get_node(str(id))
+	p.health -= damage
+	p.last_hit = multiplayer.get_remote_sender_id()
 
 #we're assuming players can only die by other players; no hazards or storm
 @rpc("call_remote", "any_peer", "reliable")
