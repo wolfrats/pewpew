@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://d0cu2lgb3wd67"
+path="res://.godot/imported/half_rest.obj-5c04e347468856219824964cb0b67f57.mesh"
+
+[deps]
+
+files=["res://.godot/imported/half_rest.obj-5c04e347468856219824964cb0b67f57.mesh"]
+
+source_file="res://models/half_rest.obj"
+dest_files=["res://.godot/imported/half_rest.obj-5c04e347468856219824964cb0b67f57.mesh", "res://.godot/imported/half_rest.obj-5c04e347468856219824964cb0b67f57.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

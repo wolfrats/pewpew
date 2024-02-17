@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3 uid="uid://c6s7d14hxhvkm"]
+
+[ext_resource type="Script" path="res://scenes/buildings/building1.gd" id="1_1a3xd"]
+[ext_resource type="ArrayMesh" uid="uid://ci1dsldjlmfqo" path="res://vendor/zsky2000/Modular_HousesPack/House_01/OBJ/House_01.obj" id="1_hp2ys"]
+
+[node name="Building6" type="Node3D"]
+script = ExtResource("1_1a3xd")
+
+[node name="House01" type="MeshInstance3D" parent="."]
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 0, 0, 0)
+mesh = ExtResource("1_hp2ys")

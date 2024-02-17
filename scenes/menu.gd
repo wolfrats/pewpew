@@ -20,7 +20,6 @@ func _input(event):
 	if event.is_action_pressed("ui_text_submit"):
 		_on_connect_pressed()
 
-
 func _on_connect_pressed():
 	if !$"VBoxContainer/Name".text.strip_edges():
 		$VBoxContainer/ErrorMessage.text = "Name Required!"
