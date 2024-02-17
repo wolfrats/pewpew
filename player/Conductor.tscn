@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3 uid="uid://ogm3outhjjt7"]
+[gd_scene load_steps=2 format=3 uid="uid://b5biht1ngxx54"]
 
 [ext_resource type="Script" path="res://player/conductor.gd" id="1_f2cej"]
 
@@ -6,5 +6,6 @@
 script = ExtResource("1_f2cej")
 
 [node name="OffsetTimer" type="Timer" parent="."]
+wait_time = 6.0
 
 [connection signal="timeout" from="OffsetTimer" to="." method="_on_offset_timer_timeout"]

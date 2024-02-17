@@ -61,6 +61,8 @@ func _physics_process(delta):
 	self.collision_mask = 1 if spawning else 3
 	if dead:
 		scale *= 0.99
+		if scale.x < 0.1:
+			scale = 0.1 * Vector3.ONE
 	else:
 		scale = Vector3.ONE
 		

@@ -1,7 +1,7 @@
 class_name Note extends Control
 
-const DISTANCE: float = 2000
-const SPEED: float = 6 #seconds before note hits
+const DISTANCE: float = 1000
+const SPEED: float = 3 #seconds before note hits
 
 const START: float = 100
 const END: float = 5

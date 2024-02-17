@@ -18,30 +18,26 @@ enum NOTE_STATE {
 	LATE
 }
 
-var time: float = 0
 var track = []
 var started: bool = false
 
 signal hit(COLOR, NOTE_STATE)
 signal missed(COLOR)
-signal track_ended
+
+@onready var conductor: Conductor = $"../../../Conductor"
 
 func _ready():
-	pass
+	conductor.note_event.connect(process_notes.bind())
 	
-func _physics_process(delta):
-	time += delta
-	
+func process_notes(time):
 	if not started:
 		return
-		
+
 	while track.size() > 0 and time + Note.SPEED >= track[-1]["t"]:
 		var note = track.pop_back()
 		add_child(Note.spawn(note["c"]))
 		
-	if track.size() == 0:
-		track_ended.emit()
-		restart()
+
 		
 func try_hit(color):
 	for c in self.get_children():
@@ -54,7 +50,7 @@ func try_hit(color):
 	return NOTE_STATE.MISS
 
 func restart():
-	time = 0
+	conductor.count_down("res://tracks/track1.mp3")
 	started = true
 	track = ChartReader.read_chart_file("res://tracks/track1.chart")
 
