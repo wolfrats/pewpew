@@ -42,7 +42,7 @@ static func read_chart_file(filename: String) -> Variant:
 	notes.sort()
 	for note in notes:
 		var color = int(data["n"][str(note)].split(" ")[1]) + 1
-		list.append({"t": 6 + (float(note) / tempoconversion), "c": color})
+		list.append({"t": (float(note) / tempoconversion), "c": color})
 	
 	list.reverse()
 	return list

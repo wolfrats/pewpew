@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://ch321ysoiu1hv" path="res://UI/reticule.tscn" id="2_xpl5f"]
 [ext_resource type="Texture2D" uid="uid://dy823vuvn56ju" path="res://textures/reticule_blank.svg" id="3_qnyly"]
 [ext_resource type="Script" path="res://player/notes.gd" id="4_k2fmj"]
-[ext_resource type="Script" path="res://player/conductor.gd" id="5_4mft1"]
+[ext_resource type="PackedScene" uid="uid://b5biht1ngxx54" path="res://player/Conductor.tscn" id="5_tln8k"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_dr1ig"]
 radius = 5.0
@@ -139,8 +139,7 @@ shape = SubResource("SphereShape3D_dr1ig")
 [node name="Marker3D" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 3)
 
-[node name="Conductor" type="AudioStreamPlayer" parent="."]
-script = ExtResource("5_4mft1")
+[node name="Conductor" parent="." instance=ExtResource("5_tln8k")]
 
 [connection signal="body_entered" from="ViewCast" to="." method="_on_view_cast_body_entered"]
 [connection signal="body_exited" from="ViewCast" to="." method="_on_view_cast_body_exited"]
