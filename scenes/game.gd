@@ -35,6 +35,7 @@ var player_name : String = ""
 var curr_item_id = 0
 var can_start_game = true
 var can_join_br = true
+var fresh_load = true
 
 var active_game_type: GAME_TYPES = GAME_TYPES.BATTLE_ROYALE
 
@@ -54,10 +55,11 @@ func _ready():
 func load_map():
 	# Free old stuff.
 	if map != null:
-		map.queue_free()
+		map.free()
 	if menu != null:
 		menu.queue_free()
-	
+	fresh_load = true
+	curr_item_id = 0
 	# Spawn map.
 	map = preload("res://scenes/map.tscn").instantiate()
 	main.add_child(map)
@@ -72,6 +74,7 @@ func spawn_player(id: int):
 	var player = preload("res://player/player.tscn").instantiate()
 	player.peer_id = id
 	players.add_child(player, true)
+	fresh_load = false
 	return player
 
 func remove_player(id: int):
@@ -79,6 +82,9 @@ func remove_player(id: int):
 		return
 	players.get_node(str(id)).queue_free()
 	#we should probably check the length of the array of nodes in the real_player group.  If it's ever 0, that means all real players left and we should kill the game
+	if multiplayer.is_server() and not fresh_load and not multiplayer.get_peers():
+		print("RELOADED!")
+		load_map()
 	
 func get_player_name(id: int) -> String:
 	if not players.has_node(str(id)):
@@ -117,6 +123,7 @@ func hurt_player(id: int, damage: float):
 	var p = players.get_node(str(id))
 	p.health -= damage
 	p.last_hit = multiplayer.get_remote_sender_id()
+	
 
 #we're assuming players can only die by other players; no hazards or storm
 @rpc("call_local", "any_peer", "reliable")

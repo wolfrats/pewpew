@@ -32,9 +32,12 @@ func _ready():
 	set_physics_process(true)
 	var is_local = is_multiplayer_authority()
 	visible = false
-	var material = $MeshInstance3D.get("surface_material_override/0").duplicate()
-	material.albedo_color = skin
-	$MeshInstance3D.set("surface_material_override/0", material)
+	
+	if not multiplayer.is_server():
+		var material = $MeshInstance3D.get("surface_material_override/0").duplicate()
+		material.albedo_color = skin
+		$MeshInstance3D.set("surface_material_override/0", material)
+		
 	if is_local:
 		item_id = Game.new_item_id()
 		name = str(item_id)
