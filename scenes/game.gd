@@ -3,7 +3,7 @@
 # Manages game states
 extends Node
 
-const PORT : int = 13370
+#const PORT : int = 13370
 const IP_ADDRESS: String = "127.0.0.1"
 const max_health: float = 100
 #ammount of kills needed to win death match
@@ -26,16 +26,16 @@ var menu : Control = null
 var map : Node = null
 var player_name : String = ""
 var curr_item_id = 0
+var can_start_game = true
+var can_join_br = true
 
 enum GAME_TYPES {
-	BATTLE_ROYALE,
-	DEATH_MATCH
+	BATTLE_ROYALE = 13370,
+	DEATH_MATCH = 13371
 }
 
+
 var active_game_type: GAME_TYPES = GAME_TYPES.BATTLE_ROYALE
-
-
-
 
 
 func _ready():
@@ -107,6 +107,8 @@ func hurt_player(id: int, damage: float):
 @rpc("call_remote", "any_peer", "reliable")
 func die(dead_id: int, killer_id: int):
 	var dead_guy = players.get_node(str(dead_id))
+	var killer_score = players.get_node(str(dead_id)).score
+	killer_score += 1
 	#TODO - add a dead state to the player controller; when in dead state, make their player invisible; set it to true here
 	#Other option: have a physics process on the player that turns them invisible if their healh is less than or equal to 0
 	match active_game_type:
@@ -114,8 +116,6 @@ func die(dead_id: int, killer_id: int):
 			#move dead_guy to some other point on the map
 			dead_guy.health = max_health
 			#set the dead state to false or don't do anything if being visible is dependent on health > 0
-			var killer_score = players.get_node(str(dead_id)).score
-			killer_score += 1
 			if killer_score >= max_score:
 				and_the_winner_is(killer_id)
 		GAME_TYPES.BATTLE_ROYALE:
