@@ -28,6 +28,7 @@ const DEFAULT_SPEED = 0.4
 const ADS_FOV = 70.2
 const ADS_VIEW_DISTANCE = 2.0
 const ADS_SPEED = 0.2
+const MIN_LOCK_DISTANCE = 2
 
 const FULL_COLOR = Color(1, 1, 1, 1)
 const TRANSLUCENT_COLOR = Color(1, 1, 1, 0.5)
@@ -41,6 +42,9 @@ const OFFSET: Vector3 = Vector3(1, 0, 0)
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 var current_state: PLAYER_STATE = PLAYER_STATE.IS_A_NORMIE
 var chosen_color: Notes.COLOR = Notes.COLOR.NONE
+
+func _ready():
+	Game.player_died.connect(on_player_died.bind())
 
 func _physics_process(delta):
 	
@@ -65,13 +69,13 @@ func _physics_process(delta):
 	if current_state != PLAYER_STATE.IS_LOCKED_IN:
 		lock_on_frames = max(lock_on_frames - LOCK_ON_DECAY, 0)
 	
-	if Input.is_action_pressed("ads"):
+	if Input.is_action_pressed("ads") and player.held_item > 0:
 		spring_arm.spring_length = lerpf(spring_arm.spring_length, ADS_VIEW_DISTANCE, ADS_SPEED)
 		camera.fov = lerpf(camera.fov, ADS_FOV, ADS_SPEED)
 	else:
 		spring_arm.spring_length = lerpf(spring_arm.spring_length, DEFAULT_VIEW_DISTANCE, DEFAULT_SPEED)
 		camera.fov = lerpf(camera.fov, DEFAULT_FOV, DEFAULT_SPEED)
-	if current_state == PLAYER_STATE.IS_LOCKED_IN || current_state == PLAYER_STATE.IS_RHYTHM_GAMING:
+	if current_state == PLAYER_STATE.IS_LOCKED_IN || current_state == PLAYER_STATE.IS_RHYTHM_GAMING and ui.target.global_position.distance_to(player.global_position) > MIN_LOCK_DISTANCE:
 		player.look_at(ui.target.global_position + (player.global_position - camera.global_position))
 	if current_state != PLAYER_STATE.IS_LOCKED_IN:
 		lock_on_frames = max(lock_on_frames - LOCK_ON_DECAY, 0)
@@ -88,9 +92,11 @@ func _physics_process(delta):
 			raycast_target.show_label()
 			if Input.is_action_just_pressed(&"pick_up") and not raycast_target.taken:
 				Game.pickup.rpc(raycast_target.item_id)
+				player.held_item = raycast_target.item_id
+				player.held_color = raycast_target.skin
 		var r when r is Player:
 			if not current_state == PLAYER_STATE.IS_RHYTHM_GAMING:
-				if Input.is_action_pressed(&"ads"):
+				if Input.is_action_pressed(&"ads") and player.held_item > 0:
 					lock_on_frames = min(lock_on_frames + LOCK_ON_SPEED, LOCK_ON_TIME)
 				change_reticule_color(ui.RETICULE_COLOR["ENEMY" if lock_on_frames < LOCK_ON_TIME else "LOCK"])
 				if lock_on_frames >= LOCK_ON_TIME && Input.is_action_pressed(&"ads"):
@@ -111,7 +117,6 @@ func _physics_process(delta):
 func change_reticule_color(color: Color):
 	ui.reticule.color = color
 
-
 func _input(event):
 	if event.is_action_pressed(&"cycle_selection"):
 		item_selected += 1
@@ -130,8 +135,18 @@ func _input(event):
 		if event.relative.x < 0 and event.relative.y > 0:
 			chosen_color = Notes.COLOR.GREEN
 	if event.is_action_pressed(&"shoot"):
-		if $PlayerUI/RhythmReticule/Notes.try_hit(chosen_color) and ui.target != null:
-			ui.target.hurt(1)
+		var hit_state = $PlayerUI/RhythmReticule/Notes.try_hit(chosen_color)
+		if hit_state != Notes.NOTE_STATE.MISS and ui.target != null and player.held_item > 0:
+			var guitar = Game.get_item(player.held_item)
+			var damage = guitar.base_damage
+			match hit_state:
+				Notes.NOTE_STATE.PERFECT:
+					damage *= guitar.perfect_multiplier
+				Notes.NOTE_STATE.GOOD:
+					damage *= 1
+				_:
+					damage *= guitar.bad_multiplier
+			ui.target.hurt(damage)
 	if event.is_action_pressed(&"ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE
 	if event.is_action_pressed(&"rhythm_game") and current_state == PLAYER_STATE.IS_RHYTHM_GAMING:
@@ -148,3 +163,8 @@ func _on_view_cast_body_entered(body):
 
 func _on_view_cast_body_exited(body):
 	items_visible.pop_at(items_visible.find(body))
+
+func on_player_died(dead_id, killer_id):
+	# if you died or your target died, go back to normal
+	if (ui.target != null and dead_id == ui.target.peer_id) or dead_id == player.peer_id:
+		current_state = PLAYER_STATE.IS_A_NORMIE

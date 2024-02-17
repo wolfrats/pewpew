@@ -11,8 +11,10 @@ const SPAWN_HEIGHT: float = 300
 @export var sync_pos = Vector3(0,0,0)
 @export var sync_rot = Vector3(0,0,0)
 @export var health: float = 100
-
 @export var spawning: bool = false
+@export var dead: bool = false
+@export var held_item: int = 0
+@export var held_color: Color = Color.FOREST_GREEN
 
 @export var peer_name : String : 
 	set(value):
@@ -26,6 +28,8 @@ const SPAWN_HEIGHT: float = 300
 		set_multiplayer_authority(peer_id)
 
 var last_hit: int = 0
+var init_pos: Vector3 = Vector3.ZERO
+var guitar_material = null
 
 @onready var pickup_timer: int = 0
 
@@ -37,12 +41,29 @@ func _ready():
 	spawning = true
 	$Label3D.visible = not is_local
 	global_position.y = SPAWN_HEIGHT
+	init_pos = global_position
+	
+	if not multiplayer.is_server():
+		guitar_material = $Guitar.get("surface_material_override/0").duplicate()
+		$Guitar.set("surface_material_override/0", guitar_material)
+	
 	if is_local:
 		var pc = preload("res://player/player_controller.tscn").instantiate()
 		add_child(pc)
 
 func _physics_process(delta):
 	$HalfRest.visible = spawning
+	
+	$Guitar.visible = held_item > 0
+	if held_item > 0 and not multiplayer.is_server():
+		guitar_material.albedo_color = held_color
+	
+	self.collision_mask = 1 if spawning else 3
+	if dead:
+		scale *= 0.99
+	else:
+		scale = Vector3.ONE
+		
 	if $Synchronizer.get_multiplayer_authority() == multiplayer.get_unique_id():
 		if is_on_floor():
 			spawning = false
@@ -52,13 +73,13 @@ func _physics_process(delta):
 			else:
 				velocity.y -= GRAVITY * delta
 		
-		if Input.is_action_just_pressed("move_jump") and is_on_floor():
+		if Input.is_action_just_pressed("move_jump") and is_on_floor() and not dead:
 			velocity.y += JUMP_VELOCITY
 
 		var input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 		var direction = (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 		
-		if direction:
+		if direction and not dead:
 			if spawning:
 				direction *= 4
 			velocity.x = direction.x * SPEED
@@ -66,9 +87,24 @@ func _physics_process(delta):
 		else:
 			velocity.x = move_toward(velocity.x, 0, SPEED)
 			velocity.z = move_toward(velocity.z, 0, SPEED)
+			
+		if health < 0:
+			print(scale.x)
+			if not dead:
+				Game.die.rpc(peer_id, last_hit)
+				dead = true
+				
+		if dead and Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH and scale.x < 0.2:
+			global_position = init_pos
+			dead = false
+			spawning = true
+			held_item = 0
+			
+		move_and_slide()
 		sync_rot = rotation_degrees
 		sync_pos = global_position
-		move_and_slide()
+		
+
 	else:
 		global_position = global_position.lerp(sync_pos, .2)
 		rotation_degrees.x = lerpf(rotation_degrees.x, sync_rot.x, .5)
@@ -77,3 +113,5 @@ func _physics_process(delta):
 		
 func hurt(damage: float):
 	Game.hurt_player.rpc(peer_id, damage)
+	
+

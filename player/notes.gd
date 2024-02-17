@@ -50,8 +50,8 @@ func try_hit(color):
 			if hitstate != NOTE_STATE.MISS:
 				hit.emit(c.color, hitstate)
 				print(NOTE_STATE.keys()[hitstate])
-				return true
-	return false
+				return hitstate
+	return NOTE_STATE.MISS
 
 func restart():
 	time = 0

@@ -1,18 +1,28 @@
-[gd_scene load_steps=11 format=3 uid="uid://per3lls2li7f"]
+[gd_scene load_steps=14 format=3 uid="uid://per3lls2li7f"]
 
 [ext_resource type="Script" path="res://player/player.gd" id="1_opvbn"]
-[ext_resource type="Texture2D" uid="uid://bhcl46pw2cxe7" path="res://icon.svg" id="2_8n4g6"]
+[ext_resource type="Texture2D" uid="uid://d0fblgmg5lmp5" path="res://textures/skin.png" id="2_oigjk"]
 [ext_resource type="ArrayMesh" uid="uid://d0cu2lgb3wd67" path="res://models/half_rest.obj" id="3_00peb"]
 [ext_resource type="Texture2D" uid="uid://bg0n301wksl1m" path="res://textures/black.png" id="4_43lpo"]
+[ext_resource type="ArrayMesh" uid="uid://bypjofk46kfc0" path="res://models/guitar.obj" id="5_46b3j"]
+[ext_resource type="Texture2D" uid="uid://bl6g44j75i6uu" path="res://textures/common.png" id="5_arud1"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_r7tdq"]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ehqw6"]
-albedo_texture = ExtResource("2_8n4g6")
-uv1_scale = Vector3(2, 2, 2)
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rpyeu"]
+albedo_texture = ExtResource("2_oigjk")
 
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_m63jp"]
-material = SubResource("StandardMaterial3D_ehqw6")
+material = SubResource("StandardMaterial3D_rpyeu")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7u1da"]
+albedo_texture = ExtResource("4_43lpo")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_j5wyt"]
+albedo_texture = ExtResource("4_43lpo")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_25swd"]
+albedo_texture = ExtResource("5_arud1")
 
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_i4osf"]
 properties/0/path = NodePath(".:peer_id")
@@ -29,19 +39,22 @@ properties/3/spawn = true
 properties/3/replication_mode = 1
 properties/4/path = NodePath(".:health")
 properties/4/spawn = true
-properties/4/replication_mode = 1
+properties/4/replication_mode = 2
 properties/5/path = NodePath(".:score")
 properties/5/spawn = true
-properties/5/replication_mode = 1
+properties/5/replication_mode = 2
 properties/6/path = NodePath(".:spawning")
 properties/6/spawn = true
 properties/6/replication_mode = 1
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7u1da"]
-albedo_texture = ExtResource("4_43lpo")
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_j5wyt"]
-albedo_texture = ExtResource("4_43lpo")
+properties/7/path = NodePath(".:dead")
+properties/7/spawn = true
+properties/7/replication_mode = 1
+properties/8/path = NodePath(".:held_color")
+properties/8/spawn = true
+properties/8/replication_mode = 1
+properties/9/path = NodePath(".:held_item")
+properties/9/spawn = true
+properties/9/replication_mode = 1
 
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 65538
@@ -61,9 +74,6 @@ text = "1"
 font_size = 64
 outline_size = 8
 
-[node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
-replication_config = SubResource("SceneReplicationConfig_i4osf")
-
 [node name="ViewCast" type="RayCast3D" parent="."]
 transform = Transform3D(1, 1.86265e-09, 0, 1.62981e-09, 1, 0, -9.31323e-10, 0, 1, 7.45058e-09, 1.19209e-07, 4.76837e-07)
 target_position = Vector3(0, 0, -5)
@@ -74,3 +84,11 @@ transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0.0133028, 2.49813, -0.
 mesh = ExtResource("3_00peb")
 surface_material_override/0 = SubResource("StandardMaterial3D_7u1da")
 surface_material_override/1 = SubResource("StandardMaterial3D_j5wyt")
+
+[node name="Guitar" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.4, 0, 0, 0, -0.250674, -0.311709, 0, 0.311709, -0.250674, 0.124434, 0.0669465, -0.589044)
+mesh = ExtResource("5_46b3j")
+surface_material_override/0 = SubResource("StandardMaterial3D_25swd")
+
+[node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_i4osf")

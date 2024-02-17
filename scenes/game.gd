@@ -3,6 +3,8 @@
 # Manages game states
 extends Node
 
+signal player_died(dead_id, killer_id)
+
 #const PORT : int = 13370
 const IP_ADDRESS: String = "127.0.0.1"
 const max_health: float = 100
@@ -12,6 +14,11 @@ const max_score = 30
 const game_timer = 20.0
 #how many players are allowed in a game (maybe should differentiate between death match and br)
 const max_players = 30
+
+enum GAME_TYPES {
+	BATTLE_ROYALE = 13370,
+	DEATH_MATCH = 13371
+}
 
 @onready var main : Node = get_tree().root.get_node("Main")
 @onready var players : Node = main.get_node("Players")
@@ -29,14 +36,7 @@ var curr_item_id = 0
 var can_start_game = true
 var can_join_br = true
 
-enum GAME_TYPES {
-	BATTLE_ROYALE = 13370,
-	DEATH_MATCH = 13371
-}
-
-
 var active_game_type: GAME_TYPES = GAME_TYPES.BATTLE_ROYALE
-
 
 func _ready():
 	menu = preload("res://scenes/menu.tscn").instantiate()
@@ -91,11 +91,24 @@ func new_item_id():
 
 @rpc("call_remote", "any_peer", "reliable")
 func pickup(item_id):
+	if not multiplayer.is_server():
+		return
+		
 	var path = "Items/%s" % str(item_id)
+	var player_path = str(multiplayer.get_remote_sender_id())
 	print("killing %s" % path)
 	if not map.has_node(path):
 		return
-	map.get_node(path).taken = true
+	var item = map.get_node(path)
+	item.taken = true
+	if players.has_node(player_path):
+		var player = players.get_node(player_path)
+		if player.held_item > 0:
+			var new_item_path = "Items/%s" % str(player.held_item)
+			var new_item = map.get_node(new_item_path)
+			new_item.taken = false
+			new_item.global_position = item.global_position 
+			new_item.global_rotation = item.global_rotation
 	
 @rpc("call_remote", "any_peer", "unreliable")
 func hurt_player(id: int, damage: float):
@@ -106,22 +119,33 @@ func hurt_player(id: int, damage: float):
 	p.last_hit = multiplayer.get_remote_sender_id()
 
 #we're assuming players can only die by other players; no hazards or storm
-@rpc("call_remote", "any_peer", "reliable")
+@rpc("call_local", "any_peer", "reliable")
 func die(dead_id: int, killer_id: int):
 	var dead_guy = players.get_node(str(dead_id))
-	var killer_score = players.get_node(str(dead_id)).score
-	killer_score += 1
+	var killer = players.get_node(str(killer_id))
+	player_died.emit(dead_id, killer_id)	
+	killer.score += 1
 	#TODO - add a dead state to the player controller; when in dead state, make their player invisible; set it to true here
 	#Other option: have a physics process on the player that turns them invisible if their healh is less than or equal to 0
+	print("%d: %d killed %d" % [multiplayer.get_unique_id(), killer_id, dead_id])
 	match active_game_type:
 		GAME_TYPES.DEATH_MATCH:
 			#move dead_guy to some other point on the map
 			dead_guy.health = max_health
 			#set the dead state to false or don't do anything if being visible is dependent on health > 0
-			if killer_score >= max_score:
+			if killer.score >= max_score:
 				and_the_winner_is(killer_id)
 		GAME_TYPES.BATTLE_ROYALE:
 			pass # take dead_guy's camera and attach it to the player who killed them; not sure what to do when that next player dies; culminates in a and_the_winner_is call
+	if multiplayer.is_server():
+		if dead_guy.held_item > 0:
+			var new_item_path = "Items/%s" % str(dead_guy.held_item)
+			var new_item = map.get_node(new_item_path)
+			new_item.global_position = dead_guy.global_position + Vector3.UP * 20
+			new_item.taken = false
+
+func get_item(item_id: int):
+	return map.get_node("Items/%s" % str(item_id))
 
 func and_the_winner_is(winner_id: int):
 	#get all nodes in the real_player group (player_controller) display a win screen for the winner and loss screen for everyone else

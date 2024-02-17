@@ -42,7 +42,7 @@ func start_game(mode: int):
 		#return
 		
 	$VBoxContainer/ErrorMessage.visible = false
-	#Game.active_game_type = mode
+	Game.active_game_type = mode
 	#Game.can_start_game = false
 	print(Game.IP_ADDRESS + ":" + str(mode))
 	var peer = WebSocketMultiplayerPeer.new()

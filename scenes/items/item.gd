@@ -9,9 +9,10 @@ const JUMP_VELOCITY = 10.0
 @export var sync_pos = Vector3(0,0,0)
 @export var sync_rot = Vector3(0,0,0)
 
-@export var base_damage: float = 10
+@export var base_damage: float = 1
 @export var perfect_multiplier: float = 2.0
 @export var bad_multiplier: float = 0.6
+@export var skin: Color = Color(1, 1, 1)
 
 @export var item_id = 0 :
 	set(value):
@@ -31,6 +32,9 @@ func _ready():
 	set_physics_process(true)
 	var is_local = is_multiplayer_authority()
 	visible = false
+	var material = $MeshInstance3D.get("surface_material_override/0").duplicate()
+	material.albedo_color = skin
+	$MeshInstance3D.set("surface_material_override/0", material)
 	if is_local:
 		item_id = Game.new_item_id()
 		name = str(item_id)
