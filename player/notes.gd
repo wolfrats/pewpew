@@ -56,7 +56,7 @@ func try_hit(color):
 func restart():
 	time = 0
 	started = true
-	track = load_track("res://tracks/track1.json")
+	track = ChartReader.read_chart_file("res://tracks/track1.chart")
 
 func load_track(track):
 	if not FileAccess.file_exists(track):

@@ -40,6 +40,8 @@ var fresh_load = true
 var active_game_type: GAME_TYPES = GAME_TYPES.BATTLE_ROYALE
 
 func _ready():
+	if main is AudioStreamPlayer:
+		return
 	menu = preload("res://scenes/menu.tscn").instantiate()
 	main.add_child(menu)
 	

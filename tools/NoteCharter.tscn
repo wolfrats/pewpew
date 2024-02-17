@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3 uid="uid://cbvqsdvtrmvyk"]
+
+[ext_resource type="Script" path="res://tools/notecharter.gd" id="1_bra3h"]
+[ext_resource type="AudioStream" uid="uid://cwc76dddd48tj" path="res://tracks/track1.mp3" id="1_rcg28"]
+
+[node name="Main" type="AudioStreamPlayer"]
+stream = ExtResource("1_rcg28")
+script = ExtResource("1_bra3h")
+
+[node name="Timer" type="Timer" parent="."]
+wait_time = 6.0
+one_shot = true
+autostart = true
+
+[node name="Players" type="Node" parent="."]
+
+[connection signal="finished" from="." to="." method="_on_finished"]
+[connection signal="timeout" from="Timer" to="." method="_on_timer_timeout"]

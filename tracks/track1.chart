@@ -1,0 +1,51 @@
+﻿[Song]
+{
+  Offset = 0
+  Resolution = 192
+  Player2 = bass
+  Difficulty = 0
+  PreviewStart = 0
+  PreviewEnd = 0
+  Genre = "rock"
+  MediaType = "cd"
+  MusicStream = "track1.mp3"
+}
+[SyncTrack]
+{
+  0 = TS 4
+  0 = B 78000
+}
+[Events]
+{
+}
+[ExpertSingle]
+{
+  72 = N 0 0
+  144 = N 0 0
+  198 = N 1 0
+  306 = N 2 0
+  456 = N 2 0
+  492 = N 2 0
+  588 = N 2 0
+  684 = N 3 0
+  858 = N 1 0
+  966 = N 0 0
+  1020 = N 1 0
+  1134 = N 2 0
+  1314 = N 3 0
+  1356 = N 3 0
+  1416 = N 3 0
+  1464 = N 3 0
+  1500 = N 3 0
+  1548 = N 3 0
+  1608 = N 0 0
+  1752 = N 0 0
+  1812 = N 1 0
+  1908 = N 0 0
+  2034 = N 2 0
+  2124 = N 2 0
+  2172 = N 3 0
+  2220 = N 1 0
+  2400 = N 2 0
+  2478 = N 2 0
+}
