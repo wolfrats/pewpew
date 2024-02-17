@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3 uid="uid://d0kbbii8qj6we"]
+[gd_scene load_steps=21 format=3 uid="uid://d0kbbii8qj6we"]
 
 [ext_resource type="Terrain3DStorage" uid="uid://u3bjwp3rwhqa" path="res://new_terrain_3d_storage.res" id="2_j7qs3"]
 [ext_resource type="Terrain3DMaterial" uid="uid://cdlanu26qgib0" path="res://new_terrain_3d_material.tres" id="3_u7uaj"]
@@ -7,7 +7,12 @@
 [ext_resource type="Script" path="res://addons/simplegrasstextured/grass.gd" id="4_ofbk3"]
 [ext_resource type="PackedScene" uid="uid://dposlmx8l0unx" path="res://scenes/items/item.tscn" id="4_vnj4k"]
 [ext_resource type="Texture2D" uid="uid://c4ggdp0kg5wjk" path="res://addons/simplegrasstextured/textures/grassbushcc008.png" id="5_81fb1"]
+[ext_resource type="PackedScene" uid="uid://cao6o0nbvjx05" path="res://scenes/buildings/building2.tscn" id="8_ngt0r"]
 [ext_resource type="PackedScene" uid="uid://d3advels4bkvt" path="res://scenes/buildings/building1.tscn" id="8_tlic4"]
+[ext_resource type="PackedScene" uid="uid://0voho5w7fnok" path="res://scenes/buildings/building3.tscn" id="10_tdit8"]
+[ext_resource type="PackedScene" uid="uid://c6s7d14hxhvkm" path="res://scenes/buildings/building6.tscn" id="11_i2dp7"]
+[ext_resource type="PackedScene" uid="uid://by2l4vgudcn3w" path="res://scenes/buildings/building5.tscn" id="12_nu84c"]
+[ext_resource type="PackedScene" uid="uid://bbsdd0n2h8ft8" path="res://scenes/buildings/building4.tscn" id="13_h0u1m"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_apb68"]
 sky_top_color = Color(0.211765, 0.427451, 0.823529, 1)
@@ -23,7 +28,7 @@ sky = SubResource("Sky_xsbnd")
 tonemap_mode = 2
 glow_enabled = true
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_wx3ag"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bucso"]
 resource_local_to_scene = true
 render_priority = 0
 shader = ExtResource("4_e2jm0")
@@ -35,7 +40,7 @@ _surfaces = [{
 "format": 34359742495,
 "index_count": 12,
 "index_data": PackedByteArray(0, 0, 1, 0, 2, 0, 3, 0, 1, 0, 0, 0, 4, 0, 5, 0, 6, 0, 7, 0, 5, 0, 4, 0),
-"material": SubResource("ShaderMaterial_wx3ag"),
+"material": SubResource("ShaderMaterial_bucso"),
 "primitive": 3,
 "uv_scale": Vector4(0, 0, 0, 0),
 "vertex_count": 8,
@@ -77,7 +82,7 @@ collision_mask = 65537
 [node name="Items" type="Node" parent="."]
 
 [node name="1" parent="Items" instance=ExtResource("4_vnj4k")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 99.7615, -5.01653, 11.0466)
+transform = Transform3D(0.350816, -0.93043, -0.105962, 0.556286, 0.298085, -0.775687, 0.753309, 0.213179, 0.622158, 29.1002, 1.29355, 359.268)
 item_id = 1
 item_name = "guitar"
 
@@ -125,5 +130,23 @@ shape = SubResource("HeightMapShape3D_kf6u0")
 
 [node name="Buildings" type="Node" parent="."]
 
+[node name="Building2" parent="Buildings" instance=ExtResource("8_ngt0r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.1079, 12.5983, 361.589)
+
 [node name="Building1" parent="Buildings" instance=ExtResource("8_tlic4")]
 transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 253.498, 0, -74.8539)
+
+[node name="Building3" parent="Buildings" instance=ExtResource("10_tdit8")]
+transform = Transform3D(-0.999992, 0, -0.0040492, 0, 1, 0, 0.0040492, 0, -0.999992, 378.625, 10.496, -100.397)
+
+[node name="Building6" parent="Buildings" instance=ExtResource("11_i2dp7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 371.968, 16.5108, -221.034)
+
+[node name="Building4" parent="Buildings" instance=ExtResource("10_tdit8")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 149.042, 10.1455, -120.947)
+
+[node name="Building5" parent="Buildings" instance=ExtResource("12_nu84c")]
+transform = Transform3D(-0.125749, 0, -0.992062, 0, 1, 0, 0.992062, 0, -0.125749, -84.0981, 12.1591, 379.882)
+
+[node name="Building7" parent="Buildings" instance=ExtResource("13_h0u1m")]
+transform = Transform3D(-0.99417, 0, -0.107826, 0, 1, 0, 0.107826, 0, -0.99417, 253.025, 20.2777, 1607.05)
