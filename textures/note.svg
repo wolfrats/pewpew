@@ -21,7 +21,7 @@
      inkscape:deskcolor="#d1d1d1"
      inkscape:zoom="6.5611111"
      inkscape:cx="53.573243"
-     inkscape:cy="32.3116"
+     inkscape:cy="-16.460627"
      inkscape:window-width="1350"
      inkscape:window-height="1212"
      inkscape:window-x="2304"
@@ -48,7 +48,7 @@
   </defs>
   <path
      id="polygon1"
-     style="fill:#ffffff;fill-opacity:0.5;stroke:#000000;stroke-width:1;stroke-dasharray:none;stroke-opacity:1;paint-order:fill markers stroke"
+     style="fill:#ffffff;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none;stroke-opacity:1;paint-order:fill markers stroke"
      d="M 41.354829,41.356389 H 1.211461 L 21.355,61.5 H 61.5 V 21.356 L 41.354829,1.211453 Z"
      sodipodi:nodetypes="ccccccc" />
 </svg>

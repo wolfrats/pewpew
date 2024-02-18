@@ -1,5 +1,6 @@
-[gd_scene load_steps=21 format=3 uid="uid://d0kbbii8qj6we"]
+[gd_scene load_steps=20 format=3 uid="uid://d0kbbii8qj6we"]
 
+[ext_resource type="Script" path="res://scenes/sun.gd" id="1_e3fs7"]
 [ext_resource type="Terrain3DStorage" uid="uid://u3bjwp3rwhqa" path="res://new_terrain_3d_storage.res" id="2_j7qs3"]
 [ext_resource type="Terrain3DMaterial" uid="uid://cdlanu26qgib0" path="res://new_terrain_3d_material.tres" id="3_u7uaj"]
 [ext_resource type="Terrain3DTextureList" uid="uid://cdqhox24jv8ef" path="res://new_terrain_3d_texture_list.tres" id="4_2uch3"]
@@ -9,10 +10,6 @@
 [ext_resource type="Texture2D" uid="uid://c4ggdp0kg5wjk" path="res://addons/simplegrasstextured/textures/grassbushcc008.png" id="5_81fb1"]
 [ext_resource type="PackedScene" uid="uid://cao6o0nbvjx05" path="res://scenes/buildings/building2.tscn" id="8_ngt0r"]
 [ext_resource type="PackedScene" uid="uid://d3advels4bkvt" path="res://scenes/buildings/building1.tscn" id="8_tlic4"]
-[ext_resource type="PackedScene" uid="uid://0voho5w7fnok" path="res://scenes/buildings/building3.tscn" id="10_tdit8"]
-[ext_resource type="PackedScene" uid="uid://c6s7d14hxhvkm" path="res://scenes/buildings/building6.tscn" id="11_i2dp7"]
-[ext_resource type="PackedScene" uid="uid://by2l4vgudcn3w" path="res://scenes/buildings/building5.tscn" id="12_nu84c"]
-[ext_resource type="PackedScene" uid="uid://bbsdd0n2h8ft8" path="res://scenes/buildings/building4.tscn" id="13_h0u1m"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_apb68"]
 sky_top_color = Color(0.211765, 0.427451, 0.823529, 1)
@@ -28,7 +25,7 @@ sky = SubResource("Sky_xsbnd")
 tonemap_mode = 2
 glow_enabled = true
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_bsicf"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ls0ll"]
 resource_local_to_scene = true
 render_priority = 0
 shader = ExtResource("4_e2jm0")
@@ -40,7 +37,7 @@ _surfaces = [{
 "format": 34359742495,
 "index_count": 12,
 "index_data": PackedByteArray(0, 0, 1, 0, 2, 0, 3, 0, 1, 0, 0, 0, 4, 0, 5, 0, 6, 0, 7, 0, 5, 0, 4, 0),
-"material": SubResource("ShaderMaterial_bsicf"),
+"material": SubResource("ShaderMaterial_ls0ll"),
 "primitive": 3,
 "uv_scale": Vector4(0, 0, 0, 0),
 "vertex_count": 8,
@@ -58,14 +55,21 @@ map_width = 10
 map_depth = 10
 map_data = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_niwi3"]
+size = Vector3(100, 2000, 2000)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_xkgk7"]
+size = Vector3(100, 2000, 3000)
+
 [node name="Map" type="Node"]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_evxj3")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+[node name="Sun" type="DirectionalLight3D" parent="."]
 transform = Transform3D(-0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, 0.75, -0.433013, 0, 6, 0)
 shadow_enabled = true
+script = ExtResource("1_e3fs7")
 
 [node name="Camera3D" type="Camera3D" parent="."]
 transform = Transform3D(0.716302, -0.018266, 0.697551, 0, 0.999657, 0.0261769, -0.697791, -0.0187506, 0.716056, 28.9686, -4.031, 29.6568)
@@ -87,7 +91,7 @@ item_id = 1
 item_name = "guitar"
 
 [node name="2" parent="Items" instance=ExtResource("4_vnj4k")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 103.952, -10.7089, 15.0449)
+transform = Transform3D(-0.471104, 0, -0.882078, 0, 1, 0, 0.882078, 0, -0.471104, 128.296, 3.72529, -119.723)
 item_id = 2
 item_name = "guitar"
 
@@ -102,24 +106,24 @@ item_id = 4
 item_name = "guitar"
 
 [node name="5" parent="Items" instance=ExtResource("4_vnj4k")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 108.802, -10.173, 10.4236)
+transform = Transform3D(-0.971321, 0, 0.237771, 0, 1, 0, -0.237771, 0, -0.971321, 361.261, 5.11631, -124.345)
 item_id = 5
 item_name = "guitar"
 
 [node name="6" parent="Items" instance=ExtResource("4_vnj4k")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 213.572, 6.65467, 10.4236)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 390.578, 2.81093, -82.6175)
 item_id = 6
 item_name = "guitar"
 
 [node name="7" parent="Items" instance=ExtResource("4_vnj4k")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 218.028, 6.65467, 10.4236)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 192.852, 6.65467, 10.4236)
 base_damage = 1.3
 skin = Color(0, 0.615686, 0, 1)
 item_id = 7
 item_name = "guitar"
 
 [node name="8" parent="Items" instance=ExtResource("4_vnj4k")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 222.6, 6.65467, 10.4236)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 700.193, 50.5891, 330.194)
 base_damage = 1.5
 perfect_multiplier = 2.5
 bad_multiplier = 0.65
@@ -128,7 +132,7 @@ item_id = 8
 item_name = "guitar"
 
 [node name="9" parent="Items" instance=ExtResource("4_vnj4k")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 226.507, 6.65467, 10.4236)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -135.498, 174.583, 1144.53)
 base_damage = 1.7
 perfect_multiplier = 3.0
 bad_multiplier = 0.7
@@ -137,7 +141,7 @@ item_id = 9
 item_name = "guitar"
 
 [node name="10" parent="Items" instance=ExtResource("4_vnj4k")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 230.499, 6.65467, 10.4236)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 378.538, 6.69685, 1396.76)
 base_damage = 2.0
 perfect_multiplier = 3.0
 bad_multiplier = 0.8
@@ -152,6 +156,36 @@ perfect_multiplier = 3.0
 bad_multiplier = 0.8
 skin = Color(1, 0.686275, 0.235294, 1)
 item_id = 11
+item_name = "guitar"
+
+[node name="12" parent="Items" instance=ExtResource("4_vnj4k")]
+transform = Transform3D(0.0302594, -0.482297, 0.875485, 0.652659, -0.653857, -0.382762, 0.757047, 0.582975, 0.29499, 147.164, 6.13097, -124.345)
+base_damage = 1.3
+skin = Color(0, 0.615686, 0, 1)
+item_id = 12
+item_name = "guitar"
+
+[node name="13" parent="Items" instance=ExtResource("4_vnj4k")]
+transform = Transform3D(-0.971321, 0, 0.237771, 0, 1, 0, -0.237771, 0, -0.971321, 361.261, 10.9635, 263.629)
+item_id = 13
+item_name = "guitar"
+
+[node name="14" parent="Items" instance=ExtResource("4_vnj4k")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -313.821, 122.172, 10.4236)
+base_damage = 1.7
+perfect_multiplier = 3.0
+bad_multiplier = 0.7
+skin = Color(0.847059, 0, 0.847059, 1)
+item_id = 14
+item_name = "guitar"
+
+[node name="15" parent="Items" instance=ExtResource("4_vnj4k")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 852.154, 50.5891, -449.454)
+base_damage = 1.5
+perfect_multiplier = 2.5
+bad_multiplier = 0.65
+skin = Color(0, 0.141176, 1, 1)
+item_id = 15
 item_name = "guitar"
 
 [node name="SimpleGrassTextured" type="MultiMeshInstance3D" parent="."]
@@ -178,23 +212,45 @@ shape = SubResource("HeightMapShape3D_kf6u0")
 
 [node name="Buildings" type="Node" parent="."]
 
-[node name="Building2" parent="Buildings" instance=ExtResource("8_ngt0r")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.1079, 12.5983, 361.589)
-
 [node name="Building1" parent="Buildings" instance=ExtResource("8_tlic4")]
-transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 253.498, 0, -74.8539)
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 287.392, 0, -74.8539)
 
-[node name="Building3" parent="Buildings" instance=ExtResource("10_tdit8")]
-transform = Transform3D(-0.999992, 0, -0.0040492, 0, 1, 0, 0.0040492, 0, -0.999992, 378.625, 10.496, -100.397)
+[node name="Building3" parent="Buildings" instance=ExtResource("8_tlic4")]
+transform = Transform3D(-2.99987, 0, 0.0282219, 0, 3, 0, -0.0282219, 0, -2.99987, 273.745, 0, -229.054)
 
-[node name="Building6" parent="Buildings" instance=ExtResource("11_i2dp7")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 371.968, 16.5108, -221.034)
+[node name="Building2" parent="Buildings" instance=ExtResource("8_tlic4")]
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 256.308, 0, -74.8539)
 
-[node name="Building4" parent="Buildings" instance=ExtResource("10_tdit8")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 149.042, 10.1455, -120.947)
+[node name="Building4" parent="Buildings" instance=ExtResource("8_ngt0r")]
+transform = Transform3D(-0.988196, 0, 0.153193, 0, 1, 0, -0.153193, 0, -0.988196, 391.175, 5.26526, -90.4381)
 
-[node name="Building5" parent="Buildings" instance=ExtResource("12_nu84c")]
-transform = Transform3D(-0.125749, 0, -0.992062, 0, 1, 0, 0.992062, 0, -0.125749, -84.0981, 12.1591, 379.882)
+[node name="Building5" parent="Buildings" instance=ExtResource("8_ngt0r")]
+transform = Transform3D(-0.970426, 0, -0.241397, 0, 1, 0, 0.241397, 0, -0.970426, 365.819, 5.76019, -197.933)
 
-[node name="Building7" parent="Buildings" instance=ExtResource("13_h0u1m")]
-transform = Transform3D(-0.99417, 0, -0.107826, 0, 1, 0, 0.107826, 0, -0.99417, 253.025, 20.2777, 1607.05)
+[node name="Building7" parent="Buildings" instance=ExtResource("8_ngt0r")]
+transform = Transform3D(-0.497337, 0, 0.867557, 0.083001, 0.995413, 0.0475813, -0.863578, 0.095672, -0.495056, 391.175, 7.90757, 1388)
+
+[node name="Building8" parent="Buildings" instance=ExtResource("8_ngt0r")]
+transform = Transform3D(-0.970426, 1.84851e-09, -0.241397, 0.0709764, 0.955798, -0.285328, 0.230727, -0.294024, -0.927532, 365.819, -1.11855, 1300.83)
+
+[node name="Building6" parent="Buildings" instance=ExtResource("8_ngt0r")]
+transform = Transform3D(0.987016, 0, 0.160622, 0, 1, 0, -0.160622, 0, 0.987016, 150.348, 5.76019, -127.383)
+
+[node name="StaticBody3D2" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1129.57)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D2"]
+transform = Transform3D(0.0227746, 0, -0.999741, 0, 1, 0, 0.999741, 0, 0.0227746, 132.52, 860.527, 217.061)
+shape = SubResource("BoxShape3D_niwi3")
+
+[node name="CollisionShape3D4" type="CollisionShape3D" parent="StaticBody3D2"]
+transform = Transform3D(0.0227746, 0, -0.999741, 0, 1, 0, 0.999741, 0, 0.0227746, 132.52, 860.527, 2944.9)
+shape = SubResource("BoxShape3D_niwi3")
+
+[node name="CollisionShape3D2" type="CollisionShape3D" parent="StaticBody3D2"]
+transform = Transform3D(-0.999669, 0, -0.0257408, 0, 1, 0, 0.0257408, 0, -0.999669, 1065.24, 860.527, 1589.02)
+shape = SubResource("BoxShape3D_xkgk7")
+
+[node name="CollisionShape3D3" type="CollisionShape3D" parent="StaticBody3D2"]
+transform = Transform3D(-0.999669, 0, -0.0257408, 0, 1, 0, 0.0257408, 0, -0.999669, -757.464, 860.527, 1589.02)
+shape = SubResource("BoxShape3D_xkgk7")
