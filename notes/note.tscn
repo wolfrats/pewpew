@@ -1,8 +1,7 @@
-[gd_scene load_steps=7 format=3 uid="uid://dnf5sbeocd8ux"]
+[gd_scene load_steps=6 format=3 uid="uid://dnf5sbeocd8ux"]
 
 [ext_resource type="Script" path="res://notes/note.gd" id="1_56vmr"]
 [ext_resource type="Texture2D" uid="uid://cnsj0g8cw2gjt" path="res://textures/note.svg" id="1_jhgk3"]
-[ext_resource type="Material" uid="uid://epj5om4nm0eq" path="res://notes/note_material.tres" id="1_pdytb"]
 
 [sub_resource type="Animation" id="Animation_ox4t5"]
 length = 0.001
@@ -66,7 +65,6 @@ _data = {
 }
 
 [node name="Note" type="TextureRect"]
-material = ExtResource("1_pdytb")
 offset_left = 1.0
 offset_top = -1.0
 offset_right = 2481.0

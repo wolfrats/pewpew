@@ -19,7 +19,7 @@ var fading = false
 # Have to have some other node set the stream property of this to a song
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
-func _process(delta):
+func _process(_delta):
 	if playing:
 		song_position_time = get_playback_position() + AudioServer.get_time_since_last_mix()
 		song_position_time -= AudioServer.get_output_latency()
@@ -38,7 +38,7 @@ func _physics_process(delta):
 
 func play_from_beat(beat, offset):
 	play()
-	seek(beat * sec_per_beat)
+	seek(beat * sec_per_beat + offset)
 
 func fade():
 	fading = true

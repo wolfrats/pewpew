@@ -1,11 +1,139 @@
-[gd_scene load_steps=3 format=3 uid="uid://cao6o0nbvjx05"]
+[gd_scene load_steps=11 format=3 uid="uid://cao6o0nbvjx05"]
 
 [ext_resource type="Script" path="res://scenes/buildings/building1.gd" id="1_wa34o"]
-[ext_resource type="ArrayMesh" uid="uid://bip6nhp8rso7l" path="res://vendor/zsky2000/Modular_HousesPack/House_02/OBJ/House_02b.obj" id="2_4pdq8"]
+[ext_resource type="ArrayMesh" uid="uid://cja7n4gxry4wd" path="res://vendor/zsky2000/Modular_HousesPack/House_02/OBJ/Roof01_house2.obj" id="2_m5634"]
+[ext_resource type="ArrayMesh" uid="uid://b36ordtctmf2e" path="res://vendor/zsky2000/Modular_HousesPack/House_02/OBJ/TopWall01_house2.obj" id="3_7mdjr"]
+[ext_resource type="ArrayMesh" uid="uid://q5hawjf04oe8" path="res://vendor/zsky2000/Modular_HousesPack/House_02/OBJ/Wall02_house2.obj" id="4_q7837"]
+[ext_resource type="ArrayMesh" uid="uid://bo2cuhwc6446r" path="res://vendor/zsky2000/Modular_HousesPack/House_02/OBJ/Window01_house2.obj" id="5_fhjn1"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_g7nts"]
+size = Vector3(12.5, 10.5, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_2nt06"]
+size = Vector3(11, 35.25, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_gxc8u"]
+size = Vector3(11, 2.5, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_3p8xq"]
+size = Vector3(13.75, 10.5, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_i1nn3"]
+size = Vector3(33.75, 10.5, 1)
 
 [node name="Building2" type="Node3D"]
 script = ExtResource("1_wa34o")
 
-[node name="House02b" type="MeshInstance3D" parent="."]
-transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 0, 0, 0)
-mesh = ExtResource("2_4pdq8")
+[node name="Roof01House2" type="MeshInstance3D" parent="."]
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 4.3205, 9.25, -3.23388)
+mesh = ExtResource("2_m5634")
+
+[node name="Roof01House3" type="MeshInstance3D" parent="."]
+transform = Transform3D(-3, 0, -2.62268e-07, 0, 3, 0, 2.62268e-07, 0, -3, 4.3205, 9.25, 5.51612)
+mesh = ExtResource("2_m5634")
+
+[node name="TopWall01House2" type="MeshInstance3D" parent="."]
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 7.5, 9, 1.25)
+mesh = ExtResource("3_7mdjr")
+
+[node name="Roof01House4" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1.31134e-07, 0, -3, 0, 3, 0, 3, 0, -1.31134e-07, 3.70829, 9.25, 11.4509)
+mesh = ExtResource("2_m5634")
+
+[node name="Roof01House5" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1.31134e-07, 0, 3, 0, 3, 0, -3, 0, -1.31134e-07, -5.04171, 9.25, 11.4509)
+mesh = ExtResource("2_m5634")
+
+[node name="Roof01House6" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1.31134e-07, 0, -3, 0, 3, 0, 3, 0, -1.31134e-07, 3.70829, 9.25, 2.70091)
+mesh = ExtResource("2_m5634")
+
+[node name="Roof01House7" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1.31134e-07, 0, 3, 0, 3, 0, -3, 0, -1.31134e-07, -5.04171, 9.25, 2.70091)
+mesh = ExtResource("2_m5634")
+
+[node name="TopWall01House3" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1.31134e-07, 0, -3, 0, 3, 0, 3, 0, -1.31134e-07, -0.775589, 9.25, 15.1304)
+mesh = ExtResource("3_7mdjr")
+
+[node name="Roof01House8" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1.31134e-07, 0, 3, 0, 3, 0, -3, 0, -1.31134e-07, -4.58526, 9.25, -14.8273)
+mesh = ExtResource("2_m5634")
+
+[node name="Roof01House9" type="MeshInstance3D" parent="."]
+transform = Transform3D(3.93402e-07, 0, -3, 0, 3, 0, 3, 0, 3.93402e-07, 4.16474, 9.25, -14.8273)
+mesh = ExtResource("2_m5634")
+
+[node name="Roof01House10" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1.31134e-07, 0, 3, 0, 3, 0, -3, 0, -1.31134e-07, -4.58526, 9.25, -6.07728)
+mesh = ExtResource("2_m5634")
+
+[node name="Roof01House11" type="MeshInstance3D" parent="."]
+transform = Transform3D(3.93402e-07, 0, -3, 0, 3, 0, 3, 0, 3.93402e-07, 4.16474, 9.25, -6.07728)
+mesh = ExtResource("2_m5634")
+
+[node name="TopWall01House4" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1.31134e-07, 0, 3, 0, 3, 0, -3, 0, -1.31134e-07, -0.101379, 9.25, -18.5068)
+mesh = ExtResource("3_7mdjr")
+
+[node name="Wall02House2" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1.31134e-07, 0, 3, 0, 3, 0, -3, 0, -1.31134e-07, -1.5, -1, -18.5)
+mesh = ExtResource("4_q7837")
+
+[node name="Wall02House3" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1.31134e-07, 0, 3, 0, 3, 0, -3, 0, -1.31134e-07, -1.5, -1, 15)
+mesh = ExtResource("4_q7837")
+
+[node name="Wall02House4" type="MeshInstance3D" parent="."]
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, -6.75, -1, 7.25)
+mesh = ExtResource("4_q7837")
+
+[node name="Wall02House5" type="MeshInstance3D" parent="."]
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, -6.75, -1, -6)
+mesh = ExtResource("4_q7837")
+
+[node name="Wall02House6" type="MeshInstance3D" parent="."]
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, -6.75, -1, -13.25)
+mesh = ExtResource("4_q7837")
+
+[node name="Window01House2" type="MeshInstance3D" parent="."]
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 6.25, 0, -11.75)
+mesh = ExtResource("5_fhjn1")
+
+[node name="Window01House3" type="MeshInstance3D" parent="."]
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 6.25, 0, 8.25)
+mesh = ExtResource("5_fhjn1")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, -0.25, 15)
+shape = SubResource("BoxShape3D_g7nts")
+
+[node name="CollisionShape3D5" type="CollisionShape3D" parent="StaticBody3D"]
+transform = Transform3D(0.608761, 3.46786e-08, 0.793353, 0.793353, -2.66098e-08, -0.608761, -1.77636e-15, 1, -4.37114e-08, -4.02297, 8.97703, -1.875)
+shape = SubResource("BoxShape3D_2nt06")
+
+[node name="CollisionShape3D6" type="CollisionShape3D" parent="StaticBody3D"]
+transform = Transform3D(-0.608761, -1.49012e-07, -0.793353, 0.793353, -3.04998e-08, -0.608761, 7.45058e-08, -1, 1.3411e-07, 3.72703, 8.97703, -1.875)
+shape = SubResource("BoxShape3D_2nt06")
+
+[node name="CollisionShape3D7" type="CollisionShape3D" parent="StaticBody3D"]
+transform = Transform3D(-4.7896e-08, 1, -9.94319e-08, 0.793353, -3.04998e-08, -0.608761, -0.608761, -1.053e-07, -0.793353, 3.47703, 8.97703, 4.875)
+shape = SubResource("BoxShape3D_gxc8u")
+
+[node name="CollisionShape3D8" type="CollisionShape3D" parent="StaticBody3D"]
+transform = Transform3D(1.01116e-07, -1, 1.68789e-07, 0.793353, -3.04998e-08, -0.608761, 0.608761, 1.92723e-07, 0.793353, 7.35203, 9.72703, -2.125)
+shape = SubResource("BoxShape3D_gxc8u")
+
+[node name="CollisionShape3D2" type="CollisionShape3D" parent="StaticBody3D"]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 6.5, -0.25, 8.375)
+shape = SubResource("BoxShape3D_3p8xq")
+
+[node name="CollisionShape3D3" type="CollisionShape3D" parent="StaticBody3D"]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 6.5, -0.25, -11.5)
+shape = SubResource("BoxShape3D_3p8xq")
+
+[node name="CollisionShape3D4" type="CollisionShape3D" parent="StaticBody3D"]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -7, -0.25, -2)
+shape = SubResource("BoxShape3D_i1nn3")

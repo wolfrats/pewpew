@@ -37,7 +37,6 @@ func _ready():
 	# Set process functions for current player.
 	var is_local = is_multiplayer_authority()
 	#set_physics_process(!is_local)
-	#Input.mouse_mode = Input.MOUSE_MODE_CAPTURED #for release yes
 	spawning = true
 	$Label3D.visible = not is_local
 	global_position.y = SPAWN_HEIGHT

@@ -44,9 +44,10 @@ var current_state: PLAYER_STATE = PLAYER_STATE.IS_A_NORMIE
 var chosen_color: Notes.COLOR = Notes.COLOR.NONE
 
 func _ready():
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED #for release yes
 	Game.player_died.connect(on_player_died.bind())
 
-func _physics_process(delta):
+func _physics_process(_delta):
 	
 	#if not player.is_on_floor():
 		#player.velocity.y -= GRAVITY * delta
@@ -151,7 +152,7 @@ func _input(event):
 				_:
 					damage *= guitar.bad_multiplier
 			ui.target.hurt(damage)
-	if event.is_action_pressed(&"ui_cancel"):
+	if event.is_action_released(&"ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE
 	if event.is_action_pressed(&"rhythm_game") and current_state == PLAYER_STATE.IS_RHYTHM_GAMING:
 		$Conductor.fade()
@@ -170,7 +171,7 @@ func _on_view_cast_body_entered(body):
 func _on_view_cast_body_exited(body):
 	items_visible.pop_at(items_visible.find(body))
 
-func on_player_died(dead_id, killer_id):
+func on_player_died(dead_id, _killer_id):
 	# if you died or your target died, go back to normal
 	if (ui.target != null and dead_id == ui.target.peer_id) or dead_id == player.peer_id:
 		current_state = PLAYER_STATE.IS_A_NORMIE

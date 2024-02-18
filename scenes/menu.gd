@@ -25,10 +25,10 @@ func _on_connection_established(_id: int):
 	#if event.is_action_pressed("ui_text_submit"):
 		#_on_connect_br_pressed()
 
-func start_game(mode: int):
+func start_game(mode: Game.GAME_TYPES):
 	print(Game.can_start_game)
 	print(Game.active_game_type != mode)
-	var other_mode = "Battle Royale" if mode == Game.GAME_TYPES.BATTLE_ROYALE else "Death Match"
+	var _other_mode = "Battle Royale" if mode == Game.GAME_TYPES.BATTLE_ROYALE else "Death Match"
 	if !$"VBoxContainer/Name".text.strip_edges():
 		$VBoxContainer/ErrorMessage.text = "Name Required!"
 		$"VBoxContainer/Name".text = ""

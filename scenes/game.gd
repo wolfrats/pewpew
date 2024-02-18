@@ -58,6 +58,10 @@ func load_map():
 	# Free old stuff.
 	if map != null:
 		map.free()
+		if multiplayer.is_server():
+			for p in players.get_children():
+				p.free()
+
 	if menu != null:
 		menu.queue_free()
 	fresh_load = true
@@ -171,7 +175,7 @@ func die(dead_id: int, killer_id: int):
 func get_item(item_id: int):
 	return map.get_node("Items/%s" % str(item_id))
 
-func and_the_winner_is(winner_id: int):
+func and_the_winner_is(_winner_id: int):
 	#get all nodes in the real_player group (player_controller) display a win screen for the winner and loss screen for everyone else
 	#after x seconds, kick everyone back out to the menu
 	pass

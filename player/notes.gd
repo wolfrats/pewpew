@@ -53,16 +53,3 @@ func restart():
 	track = ChartReader.read_chart_file("res://tracks/track1.chart")
 	for c in self.get_children():
 		c.queue_free()
-
-func load_track(track):
-	if not FileAccess.file_exists(track):
-		return
-	var save_game = FileAccess.open(track, FileAccess.READ)
-	var json = JSON.new()
-	var json_string = save_game.get_line()
-	var parse_result = json.parse(json_string)
-	if parse_result != OK:
-		print("JSON Parse Error: ", json.get_error_message(), "in ", json_string, " at line ", json.get_error_line())
-		return []
-	var data = json.get_data()
-	return data

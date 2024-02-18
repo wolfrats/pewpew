@@ -24,13 +24,13 @@ static func spawn(note_color):
 	note.flip_h = direction.x < 0
 	note.flip_v = direction.y < 0
 	if not note.flip_h and not note.flip_v:
-		note.material = Game.RED_NOTE
+		note.modulate = Color.RED
 	if not note.flip_h and note.flip_v:
-		note.material = Game.GREEN_NOTE
+		note.modulate = Color.GREEN
 	if note.flip_h and not note.flip_v:
-		note.material = Game.BLUE_NOTE
+		note.modulate = Color.BLUE
 	if note.flip_h and note.flip_v:
-		note.material = Game.YELLOW_NOTE
+		note.modulate = Color.YELLOW
 	note.start = -DISTANCE * direction
 	note.position = note.start
 	note.color = note_color
