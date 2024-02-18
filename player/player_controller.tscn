@@ -1,10 +1,11 @@
-[gd_scene load_steps=7 format=3 uid="uid://br2tu0r2a281c"]
+[gd_scene load_steps=8 format=3 uid="uid://br2tu0r2a281c"]
 
 [ext_resource type="Script" path="res://player/player_controller.gd" id="1_fekbl"]
 [ext_resource type="PackedScene" uid="uid://ch321ysoiu1hv" path="res://UI/reticule.tscn" id="2_xpl5f"]
 [ext_resource type="Texture2D" uid="uid://dy823vuvn56ju" path="res://textures/reticule_blank.svg" id="3_qnyly"]
 [ext_resource type="Script" path="res://player/notes.gd" id="4_k2fmj"]
 [ext_resource type="PackedScene" uid="uid://b5biht1ngxx54" path="res://player/Conductor.tscn" id="5_tln8k"]
+[ext_resource type="AudioStream" uid="uid://ckjxddvfhcp1c" path="res://tracks/flub2.wav" id="6_wyxi7"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_dr1ig"]
 radius = 5.0
@@ -218,5 +219,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 3)
 
 [node name="Conductor" parent="." instance=ExtResource("5_tln8k")]
 
+[node name="FlubPlayer" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("6_wyxi7")
+
 [connection signal="body_entered" from="ViewCast" to="." method="_on_view_cast_body_entered"]
 [connection signal="body_exited" from="ViewCast" to="." method="_on_view_cast_body_exited"]
+[connection signal="finished" from="FlubPlayer" to="PlayerUI" method="_on_flub_player_finished"]
