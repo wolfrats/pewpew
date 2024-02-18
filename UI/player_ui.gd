@@ -42,6 +42,8 @@ const KILL_FEED_DURATION = 5.0
 @onready var notes: Notes = $RhythmReticule/Notes
 @onready var health: ColorRect = $HealthBarRed/HealthBarGreen
 @onready var health_text: Label = $HealthBarRed/HealthAmount
+@onready var conductor: Conductor = $"../Conductor"
+@onready var flub_player: AudioStreamPlayer = $"../FlubPlayer"
 
 var target: Node3D = null
 
@@ -51,12 +53,15 @@ var start_time = 0.0
 var starting_fin_positions = []
 var shake_times = []
 var time = 0.0
-
 var show_kill_feed = false
 var elapsed_kill_feed_display_time = 0.0
 var kill_feed_started: float = 0.0
+var flubs=[]
+#var random = RandomNumberGenerator.new()
 
 func _ready():
+	flubs.append(preload("res://tracks/flub1.wav"))
+	flubs.append(preload("res://tracks/flub2.wav"))
 	kill_feed.scroll_following = true
 	kill_feed.scroll_active = false
 	Game.connect(&"player_died", populate_kill_feed.bind())
@@ -106,7 +111,12 @@ func _physics_process(delta):
 		
 
 func you_effed_it(quad: int):
-	shake_times[quad - 1] = time
+	if player_controller.current_state == PlayerController.PLAYER_STATE.IS_RHYTHM_GAMING:
+		shake_times[quad - 1] = time
+		if is_zero_approx(conductor.volume_db):
+			conductor.volume_db -= 48
+		flub_player.stream = flubs.pick_random()
+		flub_player.play()
 	
 func populate_kill_feed(killed_id: int, killer_id: int):
 	var killed = Game.get_player_name(killed_id)
@@ -140,3 +150,8 @@ func show_rhythm_status(color: Notes.COLOR, status: Notes.NOTE_STATE):
 	rhythm_status.text = "%s!" %notes.NOTE_STATE.find_key(status)
 	
 	
+
+
+func _on_flub_player_finished():
+	if is_equal_approx(conductor.volume_db, -48.0):
+		conductor.volume_db += 48
