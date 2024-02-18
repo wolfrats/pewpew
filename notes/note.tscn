@@ -1,14 +1,82 @@
-[gd_scene load_steps=4 format=3 uid="uid://dnf5sbeocd8ux"]
+[gd_scene load_steps=7 format=3 uid="uid://dnf5sbeocd8ux"]
 
 [ext_resource type="Script" path="res://notes/note.gd" id="1_56vmr"]
 [ext_resource type="Texture2D" uid="uid://cnsj0g8cw2gjt" path="res://textures/note.svg" id="1_jhgk3"]
 [ext_resource type="Material" uid="uid://epj5om4nm0eq" path="res://notes/note_material.tres" id="1_pdytb"]
 
+[sub_resource type="Animation" id="Animation_ox4t5"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, -1)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:modulate")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_yjkyq"]
+resource_name = "miss"
+length = 0.4
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.2, 0.3, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(0, 0), Vector2(1, -1), Vector2(0, 0), Vector2(-1, 1), Vector2(0, 1)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:modulate")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 0.112657),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_phbkf"]
+_data = {
+"RESET": SubResource("Animation_ox4t5"),
+"miss": SubResource("Animation_yjkyq")
+}
+
 [node name="Note" type="TextureRect"]
 material = ExtResource("1_pdytb")
-offset_right = 62.0
-offset_bottom = 62.0
+offset_left = 1.0
+offset_top = -1.0
+offset_right = 2481.0
+offset_bottom = 2479.0
 scale = Vector2(0.01, 0.01)
 pivot_offset = Vector2(-12, -12)
 texture = ExtResource("1_jhgk3")
 script = ExtResource("1_56vmr")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_phbkf")
+}

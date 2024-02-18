@@ -136,6 +136,10 @@ func _input(event):
 			chosen_color = Notes.COLOR.GREEN
 	if event.is_action_pressed(&"shoot"):
 		var hit_state = $PlayerUI/RhythmReticule/Notes.try_hit(chosen_color)
+		if hit_state == Notes.NOTE_STATE.MISS:
+			#animate the reticule wing of the chosen color
+			ui.you_effed_it(chosen_color)
+			pass
 		if hit_state != Notes.NOTE_STATE.MISS and ui.target != null and player.held_item > 0:
 			var guitar = Game.get_item(player.held_item)
 			var damage = guitar.base_damage

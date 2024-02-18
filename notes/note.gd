@@ -56,5 +56,4 @@ func try_hit():
 			return Notes.NOTE_STATE.LATE
 		else:
 			return Notes.NOTE_STATE.EARLY
-	animation_player.play("miss")
 	return Notes.NOTE_STATE.MISS
