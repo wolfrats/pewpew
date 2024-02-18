@@ -86,6 +86,33 @@ custom_minimum_size = Vector2(240, 60)
 layout_mode = 2
 text = "Play Death Match"
 
+[node name="Version" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_top = -23.0
+offset_right = 40.0
+grow_vertical = 0
+
+[node name="RichTextLabel" type="RichTextLabel" parent="."]
+clip_contents = false
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -443.0
+offset_top = -81.0
+grow_horizontal = 0
+grow_vertical = 0
+bbcode_enabled = true
+text = "[font_size=24][b]Featured Music[/b][/font_size]
+[i]Pure Rock n Roll[/i] - Alexander Nakarada (CreatorChords)
+
+"
+
 [connection signal="pressed" from="VBoxContainer/Create" to="." method="_on_create_pressed"]
 [connection signal="pressed" from="VBoxContainer/ConnectBR" to="." method="_on_connect_br_pressed"]
 [connection signal="pressed" from="VBoxContainer/ConnectDM" to="." method="_on_connect_dm_pressed"]

@@ -1,6 +1,9 @@
 # Main menu
 extends Control
 #TODO - have the connect button be two buttons: Death Match and BR.  Depending on which one is hit sets Game.active_game_mode
+
+@onready var version = $Version
+
 func _ready():
 	if OS.has_feature("dedicated_server"):
 		var peer = WebSocketMultiplayerPeer.new()
@@ -13,6 +16,7 @@ func _ready():
 		
 	else:
 		$VBoxContainer/Name.grab_focus()
+		version.text = "Version %s" % ProjectSettings.get_setting("application/config/version")
 
 func _on_connection_established(_id: int):
 	# needed to satisfy

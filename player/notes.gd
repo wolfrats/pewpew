@@ -45,6 +45,7 @@ func try_hit(color):
 			if hitstate != NOTE_STATE.MISS:
 				hit.emit(c.color, hitstate)
 				return hitstate
+	hit.emit(COLOR.NONE, NOTE_STATE.MISS)
 	return NOTE_STATE.MISS
 
 func restart():
