@@ -2,12 +2,12 @@ extends Control
 class_name PlayerUI
 
 const KILL_FEED_SAYINGS: Array[String] = [
-	"[b][color=red]%s[/color][/b] made [b]%s[/b] face the music!",
-	"[b][color=red]%s[/color][/b] rocked [b]%s[/b]'s face off!",
-	"[b][color=red]%s[/color][/b] laid the symphonic smack-down on [b]%s[/b]!",
-	"[b][color=red]%s[/color][/b] sonic-blasted [b]%s[/b] away!",
-	"[b][color=red]%s[/color][/b] musically maimed [b]%s[/b]!",
-	"[b][color=red]%s[/color][/b] showed [b]%s[/b] the true meaning of Death Metal!"
+	"[b][color=red]%s[/color][/b] made [b]%s[/b] face the music!\n",
+	"[b][color=red]%s[/color][/b] rocked [b]%s[/b]'s face off!\n",
+	"[b][color=red]%s[/color][/b] laid the symphonic smack-down on [b]%s[/b]!\n",
+	"[b][color=red]%s[/color][/b] sonic-blasted [b]%s[/b] away!\n",
+	"[b][color=red]%s[/color][/b] musically maimed [b]%s[/b]!\n",
+	"[b][color=red]%s[/color][/b] showed [b]%s[/b] the true meaning of Death Metal!\n"
 	]
 
 const SHAKE_DURATION = 0.5
