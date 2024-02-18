@@ -150,8 +150,6 @@ func show_rhythm_status(color: Notes.COLOR, status: Notes.NOTE_STATE):
 	rhythm_status.text = "%s!" %notes.NOTE_STATE.find_key(status)
 	
 	
-
-
 func _on_flub_player_finished():
 	if is_equal_approx(conductor.volume_db, -48.0):
 		conductor.volume_db += 48

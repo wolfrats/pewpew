@@ -32,7 +32,7 @@ func _physics_process(delta):
 			if enemy.spawning:
 				angry_at = null
 				return
-			enemy.hurt(5, player.peer_id)
+			enemy.hurt(2, player.peer_id)
 			attack()
 	
 

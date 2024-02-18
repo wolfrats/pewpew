@@ -7,7 +7,7 @@ signal player_died(dead_id, killer_id)
 signal player_hurt(hit_id, from_id)
 
 #const PORT : int = 13370
-const IP_ADDRESS: String = "127.0.0.1"
+const IP_ADDRESS: String = "ca.johnwesthoff.com"
 const max_health: float = 100
 #ammount of kills needed to win death match
 const max_score = 10
