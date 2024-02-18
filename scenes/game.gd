@@ -66,6 +66,15 @@ func load_map():
 	map = preload("res://scenes/map.tscn").instantiate()
 	main.add_child(map)
 	
+	# spawn bots for all players
+	for i in Server.BOT_NAMES.size():
+		var bot_id = -4 - i
+		var bot = spawn_player(bot_id)
+		bot.set_multiplayer_authority(Server.PEER_ID)
+		bot.peer_name = Server.BOT_NAMES[i]
+		if multiplayer.is_server():
+			bot.add_child(preload("res://player/ai.tscn").instantiate())
+		
 	if not multiplayer.is_server(): #do not spawn a player for the server
 		var me = spawn_player(multiplayer.get_unique_id())
 		me.peer_name = player_name
@@ -78,12 +87,17 @@ func spawn_player(id: int):
 	players.add_child(player, true)
 	fresh_load = false
 	return player
+	
+	
+@rpc("call_remote", "any_peer", "reliable")
+func remove_ai(id: int):
+	remove_player(id)
 
 func remove_player(id: int):
 	if not players.has_node(str(id)):
 		return
 	players.get_node(str(id)).queue_free()
-	#we should probably check the length of the array of nodes in the real_player group.  If it's ever 0, that means all real players left and we should kill the game
+
 	if multiplayer.is_server() and not fresh_load and not multiplayer.get_peers():
 		print("RELOADED!")
 		load_map()
@@ -147,7 +161,8 @@ func die(dead_id: int, killer_id: int):
 		GAME_TYPES.BATTLE_ROYALE:
 			pass # take dead_guy's camera and attach it to the player who killed them; not sure what to do when that next player dies; culminates in a and_the_winner_is call
 	if multiplayer.is_server():
-		if dead_guy.held_item > 0:
+		# drop items unless AI
+		if dead_guy.held_item > 0 and dead_guy.peer_id > 0:
 			var new_item_path = "Items/%s" % str(dead_guy.held_item)
 			var new_item = map.get_node(new_item_path)
 			new_item.global_position = dead_guy.global_position + Vector3.UP * 20

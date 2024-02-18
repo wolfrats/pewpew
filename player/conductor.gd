@@ -32,13 +32,21 @@ func report_note_time():
 		emit_signal("note_event", song_position_time)
 		last_reported_note_time = song_position_time
 
+func _physics_process(delta):
+	if fading:
+		volume_db -= 12 * delta
+
 func play_from_beat(beat, offset):
 	play()
 	seek(beat * sec_per_beat)
 
+func fade():
+	fading = true
+
 func count_down(song: String):
 	stream = load(song)
 	fading = false
+	volume_db = 0.0
 	last_reported_note_time = -INF
 	offset_timer.wait_time = Note.SPEED - (AudioServer.get_time_to_next_mix() + AudioServer.get_output_latency())
 	offset_timer.start()

@@ -4,7 +4,9 @@ extends Control
 func _ready():
 	if OS.has_feature("dedicated_server"):
 		var peer = WebSocketMultiplayerPeer.new()
-		print("forming server, result is ", peer.create_server(Game.GAME_TYPES.BATTLE_ROYALE if OS.get_cmdline_user_args().has("br") else Game.GAME_TYPES.DEATH_MATCH, "0.0.0.0"))
+		var mode = Game.GAME_TYPES.BATTLE_ROYALE if OS.get_cmdline_user_args().has("br") else Game.GAME_TYPES.DEATH_MATCH
+		Game.active_game_type = mode
+		print("forming server, result is ", peer.create_server(mode, "0.0.0.0"))
 		multiplayer.multiplayer_peer = peer
 		multiplayer.get_unique_id()
 		Game.load_map.call_deferred()
