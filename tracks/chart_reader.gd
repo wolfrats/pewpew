@@ -1,10 +1,16 @@
 class_name ChartReader
 
+static var cache = {}
+
 static func read_chart_file(filename: String) -> Variant:
+	if filename in cache:
+		return cache[filename].duplicate(true)
+		
 	var list: Array = []
 	var data: Dictionary = {}
 	
 	if not FileAccess.file_exists(filename):
+		print("DOES NOT EXIST?!?!")
 		return list
 	var file = FileAccess.open(filename, FileAccess.READ)
 	
@@ -45,4 +51,5 @@ static func read_chart_file(filename: String) -> Variant:
 		list.append({"t": (float(note) / tempoconversion), "c": color})
 	
 	list.reverse()
+	cache[filename] = list.duplicate(true)
 	return list

@@ -53,6 +53,7 @@ func _ready():
 	# if multiplayer.is_server():
 	multiplayer.peer_connected.connect(spawn_player)
 	multiplayer.peer_disconnected.connect(remove_player)
+	ChartReader.read_chart_file("res://tracks/track1.chart")
 
 func load_map():
 	# Free old stuff.
@@ -136,25 +137,28 @@ func pickup(item_id):
 			new_item.global_position = item.global_position 
 			new_item.global_rotation = item.global_rotation
 	
-@rpc("call_remote", "any_peer", "unreliable")
-func hurt_player(id: int, damage: float):
+@rpc("call_local", "any_peer", "unreliable")
+func hurt_player(id: int, damage: float, from: int):
 	if not players.has_node(str(id)):
 		return
 	var p = players.get_node(str(id))
 	p.health -= damage
-	p.last_hit = multiplayer.get_remote_sender_id()
+	p.last_hit = from
 	
+	if id < 0 and multiplayer.is_server():
+		p.get_node("AI").hurt()
 
 #we're assuming players can only die by other players; no hazards or storm
 @rpc("call_local", "any_peer", "reliable")
 func die(dead_id: int, killer_id: int):
+	print("%d: %d killed %d" % [multiplayer.get_unique_id(), killer_id, dead_id])
 	var dead_guy = players.get_node(str(dead_id))
 	var killer = players.get_node(str(killer_id))
 	player_died.emit(dead_id, killer_id)	
 	killer.score += 1
 	#TODO - add a dead state to the player controller; when in dead state, make their player invisible; set it to true here
 	#Other option: have a physics process on the player that turns them invisible if their healh is less than or equal to 0
-	print("%d: %d killed %d" % [multiplayer.get_unique_id(), killer_id, dead_id])
+
 	match active_game_type:
 		GAME_TYPES.DEATH_MATCH:
 			#move dead_guy to some other point on the map
@@ -174,6 +178,9 @@ func die(dead_id: int, killer_id: int):
 
 func get_item(item_id: int):
 	return map.get_node("Items/%s" % str(item_id))
+
+func get_player(pid: int):
+	return players.get_node(str(pid))
 
 func and_the_winner_is(_winner_id: int):
 	#get all nodes in the real_player group (player_controller) display a win screen for the winner and loss screen for everyone else
