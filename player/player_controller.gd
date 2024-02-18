@@ -82,6 +82,10 @@ func _physics_process(_delta):
 			$HurtArrow.visible = false
 			
 	get_tree().call_group("items", "hide_label")
+	
+	if current_state == PLAYER_STATE.IS_A_NORMIE and $Conductor.playing:
+		$Conductor.stop()
+		
 	if current_state != PLAYER_STATE.IS_LOCKED_IN:
 		lock_on_frames = max(lock_on_frames - LOCK_ON_DECAY, 0)
 	

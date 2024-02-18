@@ -70,6 +70,7 @@ func _ready():
 		if i is TextureRect:
 			starting_fin_positions.push_back(Vector2(i.position))
 			shake_times.push_back(0.0)
+	flub_player.finished.connect(_on_flub_player_finished.bind())
 
 
 func _physics_process(delta):
@@ -87,6 +88,12 @@ func _physics_process(delta):
 	rhythm_game_reticule.visible = rhythm_game_check
 	$RhythmTime.text = "Press %s to Rock!" % rhythm_game if player_controller.current_state == player_controller.PLAYER_STATE.IS_LOCKED_IN else "Press %s to Bail Out!" %rhythm_game
 	time += delta
+	
+	if OS.has_feature("web") and not conductor.fading and conductor.volume_db < 0:
+		conductor.volume_db += delta*16
+		if conductor.volume_db > 0:
+			conductor.volume_db = 0
+		
 	for i in shake_times.size():
 		elapsed_shake_time = time - shake_times[i]
 		if elapsed_shake_time >= SHAKE_DURATION:
@@ -95,6 +102,7 @@ func _physics_process(delta):
 		var offset_x = sin(elapsed_shake_time * SHAKE_FREQUENCY) * SHAKE_MAGNITUDE
 		var offset_y = cos(elapsed_shake_time * SHAKE_FREQUENCY) * SHAKE_MAGNITUDE
 		rhythm_reticule_wings[i].position += Vector2(offset_x, offset_y)
+		
 	if show_kill_feed:
 		if elapsed_kill_feed_display_time >= KILL_FEED_DURATION:
 			kill_feed_bg.set_modulate(lerp(kill_feed_bg.get_modulate(), Color(255, 255, 255, 0), 0.1))
@@ -109,14 +117,27 @@ func _physics_process(delta):
 	else:
 		$GameFrame.visible = false
 		
-
-func you_effed_it(quad: int):
+func you_effed_it(quad: Notes.COLOR):
 	if player_controller.current_state == PlayerController.PLAYER_STATE.IS_RHYTHM_GAMING:
-		shake_times[quad - 1] = time
 		if is_zero_approx(conductor.volume_db):
 			conductor.volume_db -= 48
 		flub_player.stream = flubs.pick_random()
 		flub_player.play()
+		#if OS.has_feature("web"):
+		#	return
+		var i = 0
+		match quad:
+			Notes.COLOR.RED:
+				i = 0
+			Notes.COLOR.BLUE:
+				i = 1
+			Notes.COLOR.GREEN:
+				i = 2
+			Notes.COLOR.YELLOW:
+				i = 3
+			_:
+				i = 0
+		shake_times[i] = time
 	
 func populate_kill_feed(killed_id: int, killer_id: int):
 	var killed = Game.get_player_name(killed_id)
@@ -151,5 +172,7 @@ func show_rhythm_status(color: Notes.COLOR, status: Notes.NOTE_STATE):
 	
 	
 func _on_flub_player_finished():
+	if OS.has_feature("web"):
+		return
 	if is_equal_approx(conductor.volume_db, -48.0):
 		conductor.volume_db += 48

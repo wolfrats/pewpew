@@ -6,10 +6,15 @@ extends Control
 
 func _ready():
 	if OS.has_feature("dedicated_server"):
+		var server_certs = load("res://certs/cert.crt")
+		var server_key = load("res://certs/key.key")
+		var server_tls_options = TLSOptions.server(server_key, server_certs)
+
 		var peer = WebSocketMultiplayerPeer.new()
 		var mode = Game.GAME_TYPES.BATTLE_ROYALE if OS.get_cmdline_user_args().has("br") else Game.GAME_TYPES.DEATH_MATCH
 		Game.active_game_type = mode
-		print("forming server, result is ", peer.create_server(mode, "0.0.0.0"))
+		
+		print("forming server, result is ", peer.create_server(mode, "0.0.0.0", server_tls_options))
 		multiplayer.multiplayer_peer = peer
 		multiplayer.get_unique_id()
 		Game.load_map.call_deferred()
@@ -52,7 +57,8 @@ func start_game(mode: Game.GAME_TYPES):
 	#Game.can_start_game = false
 	print(Game.IP_ADDRESS + ":" + str(mode))
 	var peer = WebSocketMultiplayerPeer.new()
-	print(peer.create_client(Game.IP_ADDRESS + ":" + str(mode)))
+	var client_tls_options = TLSOptions.client_unsafe()
+	print(peer.create_client("wss://" + Game.IP_ADDRESS + ":" + str(mode), client_tls_options))
 	#peer.create_client("localhost", Game.PORT)
 	multiplayer.multiplayer_peer = peer
 	peer.connect(&"peer_connected", _on_connection_established.bind())

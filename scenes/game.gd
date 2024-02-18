@@ -157,6 +157,8 @@ func hurt_player(id: int, damage: float, from: int):
 	if not players.has_node(str(id)):
 		return
 	var p = players.get_node(str(id))
+	if p == null:
+		return
 	p.health -= damage
 	p.last_hit = from
 	player_hurt.emit(id, from)
@@ -166,9 +168,14 @@ func hurt_player(id: int, damage: float, from: int):
 #we're assuming players can only die by other players; no hazards or storm
 @rpc("call_local", "any_peer", "reliable")
 func die(dead_id: int, killer_id: int):
-	print("%d: %d killed %d" % [multiplayer.get_unique_id(), killer_id, dead_id])
 	var dead_guy = players.get_node(str(dead_id))
+	if killer_id == 0:
+		dead_guy.health = max_health
+		return
+	print("%d: %d killed %d" % [multiplayer.get_unique_id(), killer_id, dead_id])
 	var killer = players.get_node(str(killer_id))
+	if killer == null or dead_guy == null:
+		return
 	player_died.emit(dead_id, killer_id)	
 	killer.score += 1
 	#TODO - add a dead state to the player controller; when in dead state, make their player invisible; set it to true here

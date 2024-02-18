@@ -112,6 +112,8 @@ func handle_movement(delta: float, do_jump: bool, input_dir: Vector2):
 			
 	if dead and Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH and scale.x < 0.2:
 		global_position = init_pos
+		global_position.x += randf_range(-400, 400)
+		global_position.z += randf_range(-400, 400)
 		dead = false
 		spawning = true
 		held_item = 0

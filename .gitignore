@@ -12,6 +12,9 @@ export/
 # Garbo files
 *.tmp
 
+# DO NOT COMMIT CERTS
+certs/
+
 # Mono-specific ignores
 .mono/
 data_*/

@@ -252,4 +252,3 @@ surface_material_override/0 = SubResource("StandardMaterial3D_t1v48")
 
 [connection signal="body_entered" from="ViewCast" to="." method="_on_view_cast_body_entered"]
 [connection signal="body_exited" from="ViewCast" to="." method="_on_view_cast_body_exited"]
-[connection signal="finished" from="FlubPlayer" to="PlayerUI" method="_on_flub_player_finished"]
