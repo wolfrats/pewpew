@@ -4,12 +4,13 @@
 extends Node
 
 signal player_died(dead_id, killer_id)
+signal player_hurt(hit_id, from_id)
 
 #const PORT : int = 13370
 const IP_ADDRESS: String = "127.0.0.1"
 const max_health: float = 100
 #ammount of kills needed to win death match
-const max_score = 30
+const max_score = 10
 # how long the server will wait after the first player joins BR before starting in seconds
 const game_timer = 20.0
 #how many players are allowed in a game (maybe should differentiate between death match and br)
@@ -21,6 +22,7 @@ enum GAME_TYPES {
 }
 
 @onready var main : Node = get_tree().root.get_node("Main")
+@onready var globalstate : GlobalState = main.get_node("GlobalState")
 @onready var players : Node = main.get_node("Players")
 @onready var pickup_key = InputMap.action_get_events(&"pick_up")[0].as_text().replace(" (Physical)", "")
 
@@ -83,6 +85,8 @@ func load_map():
 	if not multiplayer.is_server(): #do not spawn a player for the server
 		var me = spawn_player(multiplayer.get_unique_id())
 		me.peer_name = player_name
+	else:
+		globalstate.is_game_over = false
 
 func spawn_player(id: int):
 	if id == 1: #do not spawn a player for the server
@@ -137,6 +141,17 @@ func pickup(item_id):
 			new_item.global_position = item.global_position 
 			new_item.global_rotation = item.global_rotation
 	
+@rpc("call_local", "any_peer", "reliable")
+func reset():
+	for p in players.get_children():
+		p.health = -1
+		p.score = 0
+		p.held_item = 0
+		p.last_hit = 0
+		
+	for i in map.get_node("Items").get_children():
+		i.reset()
+	
 @rpc("call_local", "any_peer", "unreliable")
 func hurt_player(id: int, damage: float, from: int):
 	if not players.has_node(str(id)):
@@ -144,7 +159,7 @@ func hurt_player(id: int, damage: float, from: int):
 	var p = players.get_node(str(id))
 	p.health -= damage
 	p.last_hit = from
-	
+	player_hurt.emit(id, from)
 	if id < 0 and multiplayer.is_server():
 		p.get_node("AI").hurt()
 
@@ -183,6 +198,5 @@ func get_player(pid: int):
 	return players.get_node(str(pid))
 
 func and_the_winner_is(_winner_id: int):
-	#get all nodes in the real_player group (player_controller) display a win screen for the winner and loss screen for everyone else
-	#after x seconds, kick everyone back out to the menu
-	pass
+	if multiplayer.is_server():
+		globalstate.end_game()

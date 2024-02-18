@@ -29,6 +29,7 @@ const ADS_FOV = 70.2
 const ADS_VIEW_DISTANCE = 2.0
 const ADS_SPEED = 0.2
 const MIN_LOCK_DISTANCE = 2
+const HURT_DISTANCE = 2
 
 const FULL_COLOR = Color(1, 1, 1, 1)
 const TRANSLUCENT_COLOR = Color(1, 1, 1, 0.5)
@@ -42,10 +43,12 @@ const OFFSET: Vector3 = Vector3(1, 0, 0)
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 var current_state: PLAYER_STATE = PLAYER_STATE.IS_A_NORMIE
 var chosen_color: Notes.COLOR = Notes.COLOR.NONE
-
+var hurt_dir = 0
+var hurt_time = Vector3.ONE
 func _ready():
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED #for release yes
 	Game.player_died.connect(on_player_died.bind())
+	Game.player_hurt.connect(on_player_hurt.bind())
 	$Conductor.finished.connect(song_over.bind())
 
 func _physics_process(_delta):
@@ -67,6 +70,17 @@ func _physics_process(_delta):
 	#player.sync_rot = rotation_degrees
 	#player.sync_pos = global_position
 	#player.move_and_slide()
+	if $HurtArrow.visible:
+		$HurtArrow.scale = hurt_time
+		$HurtArrow.global_rotation = Vector3(-PI/2, hurt_dir + PI, 0)
+		$HurtArrow.global_position.y = player.global_position.y
+		$HurtArrow.position.x = sin(hurt_dir - player.global_rotation.y) * HURT_DISTANCE
+		$HurtArrow.position.z = cos(hurt_dir - player.global_rotation.y) * HURT_DISTANCE
+		$HurtArrow.scale = hurt_time
+		hurt_time *= 0.95
+		if hurt_time.x < 0.1:
+			$HurtArrow.visible = false
+			
 	get_tree().call_group("items", "hide_label")
 	if current_state != PLAYER_STATE.IS_LOCKED_IN:
 		lock_on_frames = max(lock_on_frames - LOCK_ON_DECAY, 0)
@@ -181,6 +195,22 @@ func on_player_died(dead_id, killer_id):
 	if killer_id == player.peer_id:
 		player.health = Game.max_health
 
+func on_player_hurt(pid, from):
+	# if you died or your target died, go back to normal
+	if pid != player.peer_id:
+		return
+		
+	var enemy = Game.get_player(from)
+	if enemy == null: 
+		return
+		
+	$HurtArrow.visible = true
+	$HurtArrow.scale = Vector3.ONE
+	hurt_time = Vector3.ONE
+	hurt_dir= Vector2(player.global_position.z, player.global_position.x).angle_to_point(Vector2(enemy.global_position.z, enemy.global_position.x))
+	$HurtArrow.global_rotation = Vector3(-PI/2, hurt_dir + PI, 0)
+	$HurtArrow.position.x = sin(hurt_dir - player.global_rotation.y) * HURT_DISTANCE
+	$HurtArrow.position.z = cos(hurt_dir - player.global_rotation.y) * HURT_DISTANCE
 
 func song_over():
 	player.health = -1

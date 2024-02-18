@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3 uid="uid://br2tu0r2a281c"]
+[gd_scene load_steps=9 format=3 uid="uid://br2tu0r2a281c"]
 
 [ext_resource type="Script" path="res://player/player_controller.gd" id="1_fekbl"]
 [ext_resource type="PackedScene" uid="uid://ch321ysoiu1hv" path="res://UI/reticule.tscn" id="2_xpl5f"]
@@ -8,6 +8,11 @@
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_dr1ig"]
 radius = 5.0
+
+[sub_resource type="PrismMesh" id="PrismMesh_fd380"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_t1v48"]
+albedo_color = Color(1, 0, 0, 1)
 
 [node name="PlayerController" type="Node3D"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
@@ -200,6 +205,26 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 1, 0, 1)
 
+[node name="GameFrame" type="ColorRect" parent="PlayerUI"]
+custom_minimum_size = Vector2(500, 300)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.933333)
+
+[node name="Scores" type="RichTextLabel" parent="PlayerUI/GameFrame"]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.1
+anchor_top = 0.1
+anchor_right = 0.9
+anchor_bottom = 0.9
+grow_horizontal = 2
+grow_vertical = 2
+
 [node name="AimCast" type="RayCast3D" parent="."]
 transform = Transform3D(1, 0, -4.47035e-08, 0, 1, 0, 4.47035e-08, 0, 1, 1.5, 0, 0)
 target_position = Vector3(0, 0, -500)
@@ -217,6 +242,11 @@ shape = SubResource("SphereShape3D_dr1ig")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 3)
 
 [node name="Conductor" parent="." instance=ExtResource("5_tln8k")]
+
+[node name="HurtArrow" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0.0312157, -0.480267, -3.70101)
+mesh = SubResource("PrismMesh_fd380")
+surface_material_override/0 = SubResource("StandardMaterial3D_t1v48")
 
 [connection signal="body_entered" from="ViewCast" to="." method="_on_view_cast_body_entered"]
 [connection signal="body_exited" from="ViewCast" to="." method="_on_view_cast_body_exited"]

@@ -1,5 +1,24 @@
-[gd_scene format=3 uid="uid://sep8yi1qvnof"]
+[gd_scene load_steps=3 format=3 uid="uid://sep8yi1qvnof"]
+
+[ext_resource type="Script" path="res://scenes/globalstate.gd" id="1_qvqx0"]
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_lroya"]
+properties/0/path = NodePath(".:is_game_over")
+properties/0/spawn = true
+properties/0/replication_mode = 2
 
 [node name="Main" type="Node"]
 
 [node name="Players" type="Node" parent="."]
+
+[node name="GlobalState" type="Node" parent="."]
+script = ExtResource("1_qvqx0")
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="GlobalState"]
+replication_config = SubResource("SceneReplicationConfig_lroya")
+
+[node name="Timer" type="Timer" parent="GlobalState"]
+wait_time = 30.0
+one_shot = true
+
+[connection signal="timeout" from="GlobalState/Timer" to="GlobalState" method="_on_timer_timeout"]

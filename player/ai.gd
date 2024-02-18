@@ -20,6 +20,8 @@ func _ready():
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _physics_process(delta):
 	player.handle_movement(delta, false, input_dir)
+	if player.spawning:
+		angry_at = null
 	if angry_at != null:
 		var enemy = Game.get_player(angry_at)
 		if enemy == null:
@@ -27,6 +29,9 @@ func _physics_process(delta):
 		player.look_at(enemy.global_position)
 		if next_hit < Time.get_ticks_msec():
 			print("%d is hurting %d" % [player.peer_id, angry_at])
+			if enemy.spawning:
+				angry_at = null
+				return
 			enemy.hurt(5, player.peer_id)
 			attack()
 	
@@ -42,7 +47,7 @@ func _on_timer_timeout():
 			if angry_at == player.peer_id:
 				angry_at = null
 	elif randi_range(1, 10) == 2 and angry_at == null:
-		var homedir = player.global_position.direction_to(Vector3.ZERO)
+		var homedir = -(player.global_position.normalized())
 		input_dir = Vector2(homedir.x + randf_range(-0.05, 0.05), homedir.z + randf_range(-0.05, 0.05))
 	elif randi_range(1, 3) == 2:
 		angry_at = null
@@ -52,7 +57,7 @@ func attack():
 	var enemy = Game.get_player(angry_at)
 	if enemy == null:
 		return
-	var dir = player.global_position.direction_to(enemy.global_position)
+	var dir = (player.global_position - enemy.global_position).normalized()
 	input_dir = Vector2(dir.x + randf_range(-0.05, 0.05), dir.z + randf_range(-0.05, 0.05))
 
 func hurt():

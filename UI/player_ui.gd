@@ -9,7 +9,8 @@ const KILL_FEED_SAYINGS: Array[String] = [
 	"[b][color=red]%s[/color][/b] musically maimed [b]%s[/b]!\n",
 	"[b][color=red]%s[/color][/b] showed [b]%s[/b] the true meaning of Death Metal!\n"
 	]
-
+const SCORE_SAYING = "[b][color=red]%s[/color][/b] - [b]%d[/b]\n"
+const GAME_OVER_SAYING = "[b][color=blue]GAME OVER[/color][/b]\n"
 const SHAKE_DURATION = 0.5
 const SHAKE_MAGNITUDE = 3.0
 const SHAKE_FREQUENCY = 1000.0
@@ -93,11 +94,15 @@ func _physics_process(delta):
 		if elapsed_kill_feed_display_time >= KILL_FEED_DURATION:
 			kill_feed_bg.set_modulate(lerp(kill_feed_bg.get_modulate(), Color(255, 255, 255, 0), 0.1))
 			show_kill_feed = !is_zero_approx(kill_feed_bg.get_modulate().a)
-			return
-		elapsed_kill_feed_display_time = time - kill_feed_started
-		kill_feed_bg.set_modulate(lerp(kill_feed_bg.get_modulate(), Color(255, 255, 255, 1), 0.1))
-
-		
+		else:
+			elapsed_kill_feed_display_time = time - kill_feed_started
+			kill_feed_bg.set_modulate(lerp(kill_feed_bg.get_modulate(), Color(255, 255, 255, 1), 0.1))
+	
+	if Input.is_action_pressed("cycle_selection") or Game.globalstate.is_game_over:
+		populate_score_poard()
+		$GameFrame.visible = true
+	else:
+		$GameFrame.visible = false
 		
 
 func you_effed_it(quad: int):
@@ -109,6 +114,14 @@ func populate_kill_feed(killed_id: int, killer_id: int):
 	kill_feed.append_text(KILL_FEED_SAYINGS.pick_random() %[killer, killed])
 	show_kill_feed = true
 	kill_feed_started = Time.get_ticks_msec() / 1000
+	
+func populate_score_poard():
+	$GameFrame/Scores.text = ""
+	$GameFrame/Scores.clear()
+	if Game.globalstate.is_game_over:
+		$GameFrame/Scores.append_text(GAME_OVER_SAYING)
+	for p in Game.players.get_children():
+		$GameFrame/Scores.append_text(SCORE_SAYING %[p.peer_name, p.score])
 	
 func show_rhythm_status(color: Notes.COLOR, status: Notes.NOTE_STATE):
 	#rhythm_status.remove_theme_color_override("font_color")

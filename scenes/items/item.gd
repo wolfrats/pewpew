@@ -21,6 +21,8 @@ const JUMP_VELOCITY = 10.0
 		
 @export var taken = false
 
+var og_pos = Vector3.ZERO
+
 @export var item_name : String : 
 	set(value):
 		item_name = value
@@ -41,6 +43,7 @@ func _ready():
 	if is_local:
 		item_id = Game.new_item_id()
 		name = str(item_id)
+	og_pos = global_position
 
 func _physics_process(delta):
 	if get_multiplayer_authority() == multiplayer.get_unique_id():
@@ -65,3 +68,7 @@ func hide_label():
 	
 func show_label():
 	$Label3D.visible = true
+
+func reset():
+	global_position = og_pos
+	taken = false
