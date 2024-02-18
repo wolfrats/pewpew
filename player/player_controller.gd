@@ -19,7 +19,7 @@ const JUMP_VELOCITY = 15.0
 
 const LOCK_ON_TIME: int = 120
 const LOCK_ON_DECAY: int = 1 #subtracted every frame
-const LOCK_ON_SPEED: int = 3 #added when locking, so only LOCK_ON_SPEED - LOCK_ON_DECAY is netted per frame
+const LOCK_ON_SPEED: int = 6 #added when locking, so only LOCK_ON_SPEED - LOCK_ON_DECAY is netted per frame
 
 const DEFAULT_FOV = 88.3
 const DEFAULT_VIEW_DISTANCE = 3.0
@@ -150,6 +150,8 @@ func _input(event):
 	if event.is_action_pressed(&"ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE
 	if event.is_action_pressed(&"rhythm_game") and current_state == PLAYER_STATE.IS_RHYTHM_GAMING:
+		$Conductor.fade()
+		player.health *= 0.8
 		current_state = PLAYER_STATE.IS_A_NORMIE
 	if event.is_action_pressed(&"rhythm_game") && current_state == PLAYER_STATE.IS_LOCKED_IN:
 		current_state = PLAYER_STATE.IS_RHYTHM_GAMING
@@ -168,3 +170,4 @@ func on_player_died(dead_id, killer_id):
 	# if you died or your target died, go back to normal
 	if (ui.target != null and dead_id == ui.target.peer_id) or dead_id == player.peer_id:
 		current_state = PLAYER_STATE.IS_A_NORMIE
+		$Conductor.fade()
