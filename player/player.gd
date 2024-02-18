@@ -58,7 +58,8 @@ func _physics_process(delta):
 	if held_item > 0 and not multiplayer.is_server():
 		guitar_material.albedo_color = held_color
 	
-	self.collision_mask = 1 if spawning else 3
+	collision_mask = 1 if spawning else 3
+	
 	if dead:
 		scale *= 0.99
 		if scale.x < 0.1:
@@ -66,47 +67,10 @@ func _physics_process(delta):
 	else:
 		scale = Vector3.ONE
 		
-	if $Synchronizer.get_multiplayer_authority() == multiplayer.get_unique_id():
-		if is_on_floor():
-			spawning = false
-		else:
-			if spawning:
-				velocity.y -= GRAVITY / 4 * delta
-			else:
-				velocity.y -= GRAVITY * delta
-		
-		if Input.is_action_just_pressed("move_jump") and is_on_floor() and not dead:
-			velocity.y += JUMP_VELOCITY
-
+	if $Synchronizer.get_multiplayer_authority() == multiplayer.get_unique_id() and not multiplayer.is_server():
 		var input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-		var direction = (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
-		
-		if direction and not dead:
-			if spawning:
-				direction *= 4
-			velocity.x = direction.x * SPEED
-			velocity.z = direction.z * SPEED
-		else:
-			velocity.x = move_toward(velocity.x, 0, SPEED)
-			velocity.z = move_toward(velocity.z, 0, SPEED)
-			
-		if health < 0:
-			print(scale.x)
-			if not dead:
-				Game.die.rpc(peer_id, last_hit)
-				dead = true
-				
-		if dead and Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH and scale.x < 0.2:
-			global_position = init_pos
-			dead = false
-			spawning = true
-			held_item = 0
-			
-		move_and_slide()
-		sync_rot = rotation_degrees
-		sync_pos = global_position
-		
-
+		var do_jump = Input.is_action_just_pressed("move_jump")
+		handle_movement(delta, do_jump, input_dir)
 	else:
 		global_position = global_position.lerp(sync_pos, .2)
 		rotation_degrees.x = lerpf(rotation_degrees.x, sync_rot.x, .5)
@@ -116,4 +80,40 @@ func _physics_process(delta):
 func hurt(damage: float):
 	Game.hurt_player.rpc(peer_id, damage)
 	
+func handle_movement(delta: float, do_jump: bool, input_dir: Vector2):
+	if is_on_floor():
+		spawning = false
+	else:
+		if spawning:
+			velocity.y -= GRAVITY / 4 * delta
+		else:
+			velocity.y -= GRAVITY * delta
+	
+	if do_jump and is_on_floor() and not dead:
+		velocity.y += JUMP_VELOCITY
 
+	var direction = (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
+	
+	if direction and not dead:
+		if spawning:
+			direction *= 4
+		velocity.x = direction.x * SPEED
+		velocity.z = direction.z * SPEED
+	else:
+		velocity.x = move_toward(velocity.x, 0, SPEED)
+		velocity.z = move_toward(velocity.z, 0, SPEED)
+		
+	if health < 0:
+		if not dead:
+			Game.die.rpc(peer_id, last_hit)
+			dead = true
+			
+	if dead and Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH and scale.x < 0.2:
+		global_position = init_pos
+		dead = false
+		spawning = true
+		held_item = 0
+		
+	move_and_slide()
+	sync_rot = rotation_degrees
+	sync_pos = global_position

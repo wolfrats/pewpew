@@ -37,7 +37,6 @@ func process_notes(time):
 		var note = track.pop_back()
 		add_child(Note.spawn(note["c"]))
 		
-
 		
 func try_hit(color):
 	for c in self.get_children():
@@ -45,7 +44,6 @@ func try_hit(color):
 			var hitstate = c.try_hit()
 			if hitstate != NOTE_STATE.MISS:
 				hit.emit(c.color, hitstate)
-				print(NOTE_STATE.keys()[hitstate])
 				return hitstate
 	return NOTE_STATE.MISS
 
@@ -53,6 +51,8 @@ func restart():
 	conductor.count_down("res://tracks/track1.mp3")
 	started = true
 	track = ChartReader.read_chart_file("res://tracks/track1.chart")
+	for c in self.get_children():
+		c.queue_free()
 
 func load_track(track):
 	if not FileAccess.file_exists(track):
