@@ -76,8 +76,11 @@ func _physics_process(delta):
 		rotation_degrees.y = lerpf(rotation_degrees.y, sync_rot.y, .5)
 		rotation_degrees.z = lerpf(rotation_degrees.z, sync_rot.z, .5)
 		
-func hurt(damage: float):
-	Game.hurt_player.rpc(peer_id, damage)
+func hurt(damage: float, from: int = 1):
+	if from == 1:
+		from = multiplayer.get_unique_id()
+	Game.hurt_player.rpc(peer_id, damage, from)
+	
 	
 func handle_movement(delta: float, do_jump: bool, input_dir: Vector2):
 	if is_on_floor():

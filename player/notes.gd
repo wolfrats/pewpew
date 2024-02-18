@@ -32,7 +32,6 @@ func _ready():
 func process_notes(time):
 	if not started:
 		return
-
 	while track.size() > 0 and time + Note.SPEED >= track[-1]["t"]:
 		var note = track.pop_back()
 		add_child(Note.spawn(note["c"]))
@@ -51,5 +50,6 @@ func restart():
 	conductor.count_down("res://tracks/track1.mp3")
 	started = true
 	track = ChartReader.read_chart_file("res://tracks/track1.chart")
+	print("MUSAC!")
 	for c in self.get_children():
 		c.queue_free()

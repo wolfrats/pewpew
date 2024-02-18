@@ -46,6 +46,7 @@ var chosen_color: Notes.COLOR = Notes.COLOR.NONE
 func _ready():
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED #for release yes
 	Game.player_died.connect(on_player_died.bind())
+	$Conductor.finished.connect(song_over.bind())
 
 func _physics_process(_delta):
 	
@@ -171,8 +172,15 @@ func _on_view_cast_body_entered(body):
 func _on_view_cast_body_exited(body):
 	items_visible.pop_at(items_visible.find(body))
 
-func on_player_died(dead_id, _killer_id):
+func on_player_died(dead_id, killer_id):
 	# if you died or your target died, go back to normal
 	if (ui.target != null and dead_id == ui.target.peer_id) or dead_id == player.peer_id:
 		current_state = PLAYER_STATE.IS_A_NORMIE
 		$Conductor.fade()
+		
+	if killer_id == player.peer_id:
+		player.health = Game.max_health
+
+
+func song_over():
+	player.health = -1
