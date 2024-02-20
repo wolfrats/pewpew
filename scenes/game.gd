@@ -38,6 +38,7 @@ var curr_item_id = 0
 var can_start_game = true
 var can_join_br = true
 var fresh_load = true
+var br_kill_count = 0
 
 var active_game_type: GAME_TYPES = GAME_TYPES.BATTLE_ROYALE
 
@@ -69,6 +70,7 @@ func load_map():
 		menu.queue_free()
 	fresh_load = true
 	curr_item_id = 0
+	br_kill_count = 0
 	# Spawn map.
 	map = preload("res://scenes/map.tscn").instantiate()
 	main.add_child(map)
@@ -189,6 +191,10 @@ func die(dead_id: int, killer_id: int):
 			if killer.score >= max_score:
 				and_the_winner_is(killer_id)
 		GAME_TYPES.BATTLE_ROYALE:
+			br_kill_count += 1
+			#To take care of cases where the final players kill each other at roughly the same time
+			if br_kill_count >= players.get_child_count() - 1:
+				and_the_winner_is(killer_id)
 			pass # take dead_guy's camera and attach it to the player who killed them; not sure what to do when that next player dies; culminates in a and_the_winner_is call
 	if multiplayer.is_server():
 		# drop items unless AI
