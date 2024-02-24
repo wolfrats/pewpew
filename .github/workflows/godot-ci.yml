@@ -1,8 +1,7 @@
 name: "godot-ci export"
-on: 
-  push:
-    branches:
-      - 'main'
+on:
+  pull_request:
+    types: [opened, reopened]
 jobs:
   # job id, can be anything
   export_game:
