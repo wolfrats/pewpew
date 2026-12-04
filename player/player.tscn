@@ -1,11 +1,7 @@
-[gd_scene load_steps=14 format=3 uid="uid://per3lls2li7f"]
+[gd_scene load_steps=11 format=3 uid="uid://per3lls2li7f"]
 
 [ext_resource type="Script" path="res://player/player.gd" id="1_opvbn"]
 [ext_resource type="Texture2D" uid="uid://d0fblgmg5lmp5" path="res://textures/skin.png" id="2_oigjk"]
-[ext_resource type="ArrayMesh" uid="uid://d0cu2lgb3wd67" path="res://models/half_rest.obj" id="3_00peb"]
-[ext_resource type="Texture2D" uid="uid://bg0n301wksl1m" path="res://textures/black.png" id="4_43lpo"]
-[ext_resource type="ArrayMesh" uid="uid://bypjofk46kfc0" path="res://models/guitar.obj" id="5_46b3j"]
-[ext_resource type="Texture2D" uid="uid://bl6g44j75i6uu" path="res://textures/common.png" id="5_arud1"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_r7tdq"]
 
@@ -15,14 +11,26 @@ albedo_texture = ExtResource("2_oigjk")
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_m63jp"]
 material = SubResource("StandardMaterial3D_rpyeu")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7u1da"]
-albedo_texture = ExtResource("4_43lpo")
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_visor"]
+albedo_color = Color(0.08, 0.12, 0.18, 1)
+metallic = 0.7
+roughness = 0.2
+emission_enabled = true
+emission = Color(0.15, 0.85, 1, 1)
+emission_energy_multiplier = 0.65
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_j5wyt"]
-albedo_texture = ExtResource("4_43lpo")
+[sub_resource type="BoxMesh" id="BoxMesh_visor"]
+material = SubResource("StandardMaterial3D_visor")
+size = Vector3(0.62, 0.22, 0.25)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_25swd"]
-albedo_texture = ExtResource("5_arud1")
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_chute"]
+albedo_color = Color(1, 0.42, 0.1, 1)
+
+[sub_resource type="SphereMesh" id="SphereMesh_chute"]
+material = SubResource("StandardMaterial3D_chute")
+radius = 2.2
+height = 1.6
+is_hemisphere = true
 
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_i4osf"]
 properties/0/path = NodePath(".:peer_id")
@@ -49,10 +57,10 @@ properties/6/replication_mode = 2
 properties/7/path = NodePath(".:dead")
 properties/7/spawn = true
 properties/7/replication_mode = 2
-properties/8/path = NodePath(".:held_color")
+properties/8/path = NodePath(".:equipped_weapon")
 properties/8/spawn = true
 properties/8/replication_mode = 2
-properties/9/path = NodePath(".:held_item")
+properties/9/path = NodePath(".:sync_pitch")
 properties/9/spawn = true
 properties/9/replication_mode = 2
 
@@ -67,28 +75,23 @@ shape = SubResource("CapsuleShape3D_r7tdq")
 transform = Transform3D(1.31134e-07, 0, -1, 0, 1, 0, 1, 0, 1.31134e-07, 0, 0, 0)
 mesh = SubResource("CapsuleMesh_m63jp")
 
+[node name="Visor" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.52, -0.42)
+mesh = SubResource("BoxMesh_visor")
+
 [node name="Label3D" type="Label3D" parent="."]
-transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 0, 1.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
 billboard = 1
-text = "1"
-font_size = 64
-outline_size = 8
+text = "Fighter"
+font_size = 60
+outline_size = 10
 
-[node name="ViewCast" type="RayCast3D" parent="."]
-transform = Transform3D(1, 1.86265e-09, 0, 1.62981e-09, 1, 0, -9.31323e-10, 0, 1, 7.45058e-09, 1.19209e-07, 4.76837e-07)
-target_position = Vector3(0, 0, -5)
-collision_mask = 4
+[node name="ChuteVisual" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+mesh = SubResource("SphereMesh_chute")
 
-[node name="HalfRest" type="MeshInstance3D" parent="."]
-transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0.0133028, 2.49813, -0.112665)
-mesh = ExtResource("3_00peb")
-surface_material_override/0 = SubResource("StandardMaterial3D_7u1da")
-surface_material_override/1 = SubResource("StandardMaterial3D_j5wyt")
-
-[node name="Guitar" type="MeshInstance3D" parent="."]
-transform = Transform3D(0.4, 0, 0, 0, -0.250674, -0.311709, 0, 0.311709, -0.250674, 0.124434, 0.0669465, -0.589044)
-mesh = ExtResource("5_46b3j")
-surface_material_override/0 = SubResource("StandardMaterial3D_25swd")
+[node name="WeaponMount" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 0.28, -0.35)
 
 [node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_i4osf")

@@ -1,0 +1,222 @@
+class_name SoundFX
+extends RefCounted
+
+const SAMPLE_RATE: int = 22050
+static var _cache: Dictionary = {}
+static var _initialized: bool = false
+
+static func ensure_loaded() -> void:
+	if _initialized:
+		return
+	_initialized = true
+	_cache["rifle"] = _make_gunshot(0.14, 180.0, 55.0, 0.85, 18.0)
+	_cache["shotgun"] = _make_gunshot(0.32, 130.0, 34.0, 1.0, 8.5)
+	_cache["smg"] = _make_gunshot(0.085, 290.0, 95.0, 0.72, 26.0)
+	_cache["minigun"] = _make_gunshot(0.075, 210.0, 70.0, 0.8, 24.0)
+	_cache["rocket"] = _make_rocket_whoosh(0.45)
+	_cache["thump"] = _make_thump(0.22)
+	_cache["railgun"] = _make_railgun(0.38)
+	_cache["explosion"] = _make_explosion(0.95)
+	_cache["bounce"] = _make_tone_burst(0.06, 520.0, 310.0, 0.35)
+	_cache["beep"] = _make_tone_burst(0.07, 1350.0, 1350.0, 0.3)
+	_cache["reload"] = _make_reload_click(0.18)
+	_cache["pickup"] = _make_pickup_chime(0.22)
+	_cache["hitmarker"] = _make_tone_burst(0.045, 1800.0, 900.0, 0.4)
+	_cache["kill"] = _make_kill_chime(0.26)
+	_cache["empty"] = _make_tone_burst(0.04, 420.0, 260.0, 0.25)
+
+static func get_stream(sound_name: String) -> AudioStreamWAV:
+	ensure_loaded()
+	return _cache.get(sound_name, null)
+
+static func play_3d(parent: Node, sound_name: String, pos: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.08, max_dist: float = 160.0) -> void:
+	if parent == null or not is_instance_valid(parent) or DisplayServer.get_name() == "headless":
+		return
+	var stream := get_stream(sound_name)
+	if stream == null:
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = stream
+	p.volume_db = volume_db
+	p.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
+	p.max_distance = max_dist
+	p.unit_size = 18.0
+	parent.add_child(p)
+	p.global_position = pos
+	p.finished.connect(p.queue_free)
+	p.play()
+
+static func play_2d(parent: Node, sound_name: String, volume_db: float = -4.0, pitch_jitter: float = 0.05) -> void:
+	if parent == null or not is_instance_valid(parent) or DisplayServer.get_name() == "headless":
+		return
+	var stream := get_stream(sound_name)
+	if stream == null:
+		return
+	var p := AudioStreamPlayer.new()
+	p.stream = stream
+	p.volume_db = volume_db
+	p.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
+	parent.add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()
+
+static func _build_wav(samples: PackedFloat32Array) -> AudioStreamWAV:
+	var bytes := PackedByteArray()
+	bytes.resize(samples.size() * 2)
+	for i in range(samples.size()):
+		var v: int = clampi(int(samples[i] * 32767.0), -32768, 32767)
+		bytes[i * 2] = v & 0xFF
+		bytes[i * 2 + 1] = (v >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = SAMPLE_RATE
+	wav.stereo = false
+	wav.data = bytes
+	return wav
+
+static func _make_gunshot(duration: float, f_start: float, f_end: float, noise_amt: float, decay: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var phase := 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(f_start * 97.0 + duration * 1000.0)
+	var lp := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var env := exp(-t * decay)
+		var freq := lerpf(f_start, f_end, clampf(t / (duration * 0.6), 0.0, 1.0))
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var punch := sin(phase) * exp(-t * decay * 1.4)
+		var white := rng.randf_range(-1.0, 1.0)
+		lp = lerpf(lp, white, 0.45)
+		var sample := (punch * 0.65 + lp * noise_amt) * env
+		buf[i] = clampf(tanh(sample * 1.8), -1.0, 1.0) * 0.85
+	return _build_wav(buf)
+
+static func _make_rocket_whoosh(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var lp := 0.0
+	var phase := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var env := sin(minf(u * 4.0, 1.0) * PI * 0.5) * exp(-t * 4.5)
+		var white := rng.randf_range(-1.0, 1.0)
+		lp = lerpf(lp, white, 0.18 + 0.25 * (1.0 - u))
+		phase += TAU * lerpf(160.0, 65.0, u) / float(SAMPLE_RATE)
+		buf[i] = clampf((lp * 0.85 + sin(phase) * 0.45) * env * 1.4, -1.0, 1.0) * 0.85
+	return _build_wav(buf)
+
+static func _make_thump(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777
+	var phase := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var env := exp(-t * 15.0)
+		var freq := lerpf(220.0, 58.0, clampf(t * 8.0, 0.0, 1.0))
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var sample := (sin(phase) * 0.85 + rng.randf_range(-0.3, 0.3) * exp(-t * 25.0)) * env
+		buf[i] = clampf(sample * 1.3, -1.0, 1.0) * 0.85
+	return _build_wav(buf)
+
+static func _make_railgun(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9001
+	var p1 := 0.0
+	var p2 := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var env := exp(-t * 7.5)
+		p1 += TAU * lerpf(1400.0, 110.0, pow(u, 0.5)) / float(SAMPLE_RATE)
+		p2 += TAU * lerpf(320.0, 48.0, u) / float(SAMPLE_RATE)
+		var zap := sin(p1) * 0.55 + sin(p2) * 0.65 + rng.randf_range(-0.4, 0.4) * exp(-t * 18.0)
+		buf[i] = clampf(tanh(zap * 1.9) * env, -1.0, 1.0) * 0.85
+	return _build_wav(buf)
+
+static func _make_explosion(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1337
+	var lp1 := 0.0
+	var lp2 := 0.0
+	var phase := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var sub_env := exp(-t * 4.5)
+		var rumble_env := exp(-t * 3.1)
+		var crack_env := exp(-t * 16.0)
+		phase += TAU * lerpf(95.0, 26.0, clampf(u * 1.5, 0.0, 1.0)) / float(SAMPLE_RATE)
+		var white := rng.randf_range(-1.0, 1.0)
+		lp1 = lerpf(lp1, white, 0.09)
+		lp2 = lerpf(lp2, white, 0.42)
+		var sample := sin(phase) * 0.9 * sub_env + lp1 * 1.35 * rumble_env + lp2 * 0.75 * crack_env
+		buf[i] = clampf(tanh(sample * 1.6), -1.0, 1.0) * 0.92
+	return _build_wav(buf)
+
+static func _make_tone_burst(duration: float, f0: float, f1: float, amp: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var phase := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		phase += TAU * lerpf(f0, f1, u) / float(SAMPLE_RATE)
+		buf[i] = sin(phase) * (1.0 - u) * amp
+	return _build_wav(buf)
+
+static func _make_reload_click(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5150
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var c1 := exp(-absf(t - 0.02) * 140.0)
+		var c2 := exp(-absf(t - 0.11) * 120.0)
+		var click := (c1 + c2 * 1.2) * (rng.randf_range(-0.5, 0.5) + sin(t * TAU * 920.0) * 0.5)
+		buf[i] = clampf(click * 0.5, -1.0, 1.0)
+	return _build_wav(buf)
+
+static func _make_pickup_chime(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var phase := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var freq := 660.0 if u < 0.45 else 990.0
+		phase += TAU * freq / float(SAMPLE_RATE)
+		buf[i] = sin(phase) * (1.0 - u) * 0.35
+	return _build_wav(buf)
+
+static func _make_kill_chime(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var phase := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var freq := 587.0 if u < 0.35 else (880.0 if u < 0.65 else 1175.0)
+		phase += TAU * freq / float(SAMPLE_RATE)
+		buf[i] = sin(phase) * (1.0 - u * 0.85) * 0.4
+	return _build_wav(buf)

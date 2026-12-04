@@ -1,0 +1,37 @@
+[gd_resource type="Terrain3DAssets" format=3]
+
+[ext_resource type="Texture2D" path="res://textures/rgba-compose.dds" id="1_n76bi"]
+[ext_resource type="Texture2D" path="res://textures/terrain_normals/normal_0.res" id="2_ipea8"]
+[ext_resource type="Texture2D" path="res://textures/sand.dds" id="3_y4pab"]
+[ext_resource type="Texture2D" path="res://textures/terrain_normals/normal_1.res" id="4_27ftn"]
+[ext_resource type="Texture2D" path="res://textures/path.dds" id="5_0l76h"]
+[ext_resource type="Texture2D" path="res://textures/terrain_normals/normal_2.res" id="6_8lgbh"]
+[ext_resource type="Texture2D" path="res://textures/grass.dds" id="7_2cdbh"]
+[ext_resource type="Texture2D" path="res://textures/terrain_normals/normal_3.res" id="8_3c5pf"]
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_r7j83"]
+name = "Rock"
+albedo_texture = ExtResource("1_n76bi")
+normal_texture = ExtResource("2_ipea8")
+uv_scale = 0.024
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_i6lvd"]
+name = "Sand"
+id = 1
+albedo_texture = ExtResource("3_y4pab")
+normal_texture = ExtResource("4_27ftn")
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_vgup8"]
+name = "Path"
+id = 2
+albedo_texture = ExtResource("5_0l76h")
+normal_texture = ExtResource("6_8lgbh")
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_x2oql"]
+name = "Grass"
+id = 3
+albedo_texture = ExtResource("7_2cdbh")
+normal_texture = ExtResource("8_3c5pf")
+
+[resource]
+texture_list = Array[Terrain3DTextureAsset]([SubResource("Terrain3DTextureAsset_r7j83"), SubResource("Terrain3DTextureAsset_i6lvd"), SubResource("Terrain3DTextureAsset_vgup8"), SubResource("Terrain3DTextureAsset_x2oql")])

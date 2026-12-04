@@ -1,18 +1,15 @@
-[gd_scene load_steps=6 format=3 uid="uid://c43u7of71xdrw"]
+[gd_scene load_steps=5 format=3 uid="uid://c43u7of71xdrw"]
 
 [ext_resource type="Script" path="res://scenes/menu.gd" id="1_h5orh"]
-[ext_resource type="Texture2D" uid="uid://b7wek2ukinxu5" path="res://branding/banner_wide_transparent-removebg-preview.png" id="2_3t5ep"]
 
 [sub_resource type="Gradient" id="Gradient_52dfg"]
-offsets = PackedFloat32Array(0, 0.00338983, 0.99322, 1)
-colors = PackedColorArray(0.266667, 0.392157, 0.74902, 1, 0.251088, 0.369247, 0.705262, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(0.32, 0.08, 0.05, 1, 0.12, 0.09, 0.16, 1, 0.03, 0.03, 0.05, 1)
 
 [sub_resource type="GradientTexture2D" id="GradientTexture2D_qjhfp"]
 gradient = SubResource("Gradient_52dfg")
 fill_from = Vector2(0, 1)
-fill_to = Vector2(0.628205, 0.24359)
-
-[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_1s08x"]
+fill_to = Vector2(0.75, 0.15)
 
 [node name="Menu" type="Control"]
 layout_mode = 3
@@ -22,7 +19,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_h5orh")
-metadata/_edit_lock_ = true
 
 [node name="Background" type="TextureRect" parent="."]
 layout_mode = 1
@@ -33,17 +29,19 @@ grow_horizontal = 2
 grow_vertical = 2
 texture = SubResource("GradientTexture2D_qjhfp")
 
-[node name="TextureRect" type="TextureRect" parent="."]
-material = SubResource("CanvasItemMaterial_1s08x")
+[node name="Title" type="RichTextLabel" parent="."]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -625.0
-offset_right = 684.0
-offset_bottom = 416.0
+offset_left = -520.0
+offset_top = 48.0
+offset_right = 520.0
+offset_bottom = 220.0
 grow_horizontal = 2
-texture = ExtResource("2_3t5ep")
+bbcode_enabled = true
+text = "[center][b][font_size=72][color=#ff5522]PEWPEW[/color] [color=#ffdd33]MAYHEM[/color][/font_size][/b]
+[font_size=22][color=#d5dce8]Rockets • Miniguns • Railguns • Cluster & Sticky Grenades • Explosive Barrels[/color][/font_size][/center]"
 
 [node name="VBoxContainer" type="VBoxContainer" parent="."]
 layout_mode = 1
@@ -52,65 +50,85 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -120.0
-offset_top = -62.0
-offset_right = 120.0
-offset_bottom = 62.0
+offset_left = -190.0
+offset_top = -150.0
+offset_right = 190.0
+offset_bottom = 210.0
 grow_horizontal = 2
 grow_vertical = 2
-
-[node name="Create" type="Button" parent="VBoxContainer"]
-visible = false
-custom_minimum_size = Vector2(240, 60)
-layout_mode = 2
-text = "Create Server"
+theme_override_constants/separation = 12
 
 [node name="Name" type="LineEdit" parent="VBoxContainer"]
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-placeholder_text = "Display Name"
-max_length = 10
+placeholder_text = "Display Name (default: ChaosPlayer)"
+max_length = 16
 
 [node name="ErrorMessage" type="Label" parent="VBoxContainer"]
 visible = false
 layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.35, 0.3, 1)
+horizontal_alignment = 1
 
-[node name="ConnectBR" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(240, 60)
+[node name="SoloDM" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(360, 58)
 layout_mode = 2
-text = "Play Battle Royale"
+theme_override_font_sizes/font_size = 20
+text = "PLAY CHAOS DEATHMATCH (Solo + Bots)"
+
+[node name="SoloBR" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(360, 52)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "PLAY BATTLE ROYALE (Solo + Bots)"
+
+[node name="HSeparator" type="HSeparator" parent="VBoxContainer"]
+layout_mode = 2
+
+[node name="OnlineLabel" type="Label" parent="VBoxContainer"]
+layout_mode = 2
+text = "Online Multiplayer"
+horizontal_alignment = 1
 
 [node name="ConnectDM" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(240, 60)
+custom_minimum_size = Vector2(360, 42)
 layout_mode = 2
-text = "Play Death Match"
+text = "Join Online Deathmatch"
+
+[node name="ConnectBR" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(360, 42)
+layout_mode = 2
+text = "Join Online Battle Royale"
 
 [node name="Version" type="Label" parent="."]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_top = -23.0
-offset_right = 40.0
+offset_left = 16.0
+offset_top = -34.0
+offset_right = 460.0
+offset_bottom = -10.0
 grow_vertical = 0
 
-[node name="RichTextLabel" type="RichTextLabel" parent="."]
-clip_contents = false
+[node name="ControlsHint" type="Label" parent="."]
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -443.0
-offset_top = -81.0
+offset_left = -620.0
+offset_top = -62.0
+offset_right = -16.0
+offset_bottom = -12.0
 grow_horizontal = 0
 grow_vertical = 0
-bbcode_enabled = true
-text = "[font_size=24][b]Featured Music[/b][/font_size]
-[i]Pure Rock n Roll[/i] - Alexander Nakarada (CreatorChords)
+horizontal_alignment = 2
+text = "WASD Move • Shift Sprint • Space Jump • LMB Shoot • RMB Aim • R Reload
+G / MMB Throw Grenade • Q Cycle Grenade • 1-7 Guns • E Pickup • V 1st/3rd Cam"
 
-"
-
-[connection signal="pressed" from="VBoxContainer/Create" to="." method="_on_create_pressed"]
-[connection signal="pressed" from="VBoxContainer/ConnectBR" to="." method="_on_connect_br_pressed"]
+[connection signal="pressed" from="VBoxContainer/SoloDM" to="." method="_on_solo_dm_pressed"]
+[connection signal="pressed" from="VBoxContainer/SoloBR" to="." method="_on_solo_br_pressed"]
 [connection signal="pressed" from="VBoxContainer/ConnectDM" to="." method="_on_connect_dm_pressed"]
+[connection signal="pressed" from="VBoxContainer/ConnectBR" to="." method="_on_connect_br_pressed"]

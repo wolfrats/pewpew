@@ -1,75 +1,255 @@
 extends Node3D
 
-const DAMAGE_FREQUENCY_MIN = 250
-const DAMAGE_FREQUENCY_MAX = 1500
-const RANGE = 400
+const DETECT_RANGE: float = 175.0
+const FIRE_RANGE: float = 145.0
 
 @onready var player: Player = $".."
-@onready var input_dir: Vector2 = Vector2(randf_range(-1, 1), randf_range(-1, 1))
-var angry_at = null
-var next_hit = 0
+var input_dir: Vector2 = Vector2.ZERO
+var strafe_sign: float = 1.0
+var target_id: int = 0
+var fire_timer: float = 0.0
+var grenade_timer: float = 4.0
+var jump_timer: float = 1.5
+var burst_remaining: int = 0
+var burst_pause: float = 0.0
 
+func _ready() -> void:
+	_assign_random_weapon()
+	strafe_sign = -1.0 if randf() < 0.5 else 1.0
+	grenade_timer = randf_range(3.5, 9.0)
+	jump_timer = randf_range(1.0, 3.0)
+	Game.player_died.connect(_on_player_died)
 
-func _ready():
-	player.global_position.x += randf_range(-400, 400)
-	player.global_position.z += randf_range(-400, 400)
-	player.held_color = Color(1, 1, 1, 0.3)
-	player.held_item = 1
-	Game.player_died.connect(on_player_died.bind())
-	
-# Called every frame. 'delta' is the elapsed time since the previous frame.
-func _physics_process(delta):
-	player.handle_movement(delta, false, input_dir)
-	if player.spawning:
-		angry_at = null
-	if angry_at != null:
-		var enemy = Game.get_player(angry_at)
-		if enemy == null:
-			return
-		player.look_at(enemy.global_position)
-		if next_hit < Time.get_ticks_msec():
-			print("%d is hurting %d" % [player.peer_id, angry_at])
-			if enemy.spawning:
-				angry_at = null
-				return
-			enemy.hurt(2, player.peer_id)
-			attack()
-	
+func _assign_random_weapon() -> void:
+	# Mix of chaotic guns: AR, Shotgun, SMG, Rocket Launcher, Grenade Launcher, Minigun, Railgun!
+	var pool: Array[int] = [
+		WeaponDB.WeaponId.ASSAULT_RIFLE,
+		WeaponDB.WeaponId.SHOTGUN,
+		WeaponDB.WeaponId.SMG,
+		WeaponDB.WeaponId.ROCKET_LAUNCHER,
+		WeaponDB.WeaponId.ROCKET_LAUNCHER,
+		WeaponDB.WeaponId.GRENADE_LAUNCHER,
+		WeaponDB.WeaponId.MINIGUN,
+		WeaponDB.WeaponId.RAILGUN,
+	]
+	var wid: int = pool.pick_random()
+	player.equipped_weapon = wid
+	var spec := WeaponDB.get_weapon(wid)
+	player.owned_weapons[wid] = {"mag": spec["mag_size"], "reserve": 9999}
 
-func _on_timer_timeout():
-	input_dir = Vector2(randf_range(-1, 1), randf_range(-1, 1))
-	var dir = Vector3(player.global_position.x - input_dir.x, player.global_position.y, player.global_position.z - input_dir.y)
-	
-	if randi_range(1, 10) == 2 and angry_at == null:
-		var targets = Game.players.get_children().filter(func(x): return player.global_position.distance_to(x.global_position) < RANGE)
-		if targets.size() > 0:
-			angry_at = targets[randi_range(0, targets.size() - 1)].peer_id
-			if angry_at == player.peer_id:
-				angry_at = null
-	elif randi_range(1, 10) == 2 and angry_at == null:
-		var homedir = -(player.global_position.normalized())
-		input_dir = Vector2(homedir.x + randf_range(-0.05, 0.05), homedir.z + randf_range(-0.05, 0.05))
-	elif randi_range(1, 3) == 2:
-		angry_at = null
-
-func attack():
-	next_hit = Time.get_ticks_msec() + randi_range(DAMAGE_FREQUENCY_MIN, DAMAGE_FREQUENCY_MAX)
-	var enemy = Game.get_player(angry_at)
-	if enemy == null:
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(player):
 		return
-	var dir = (player.global_position - enemy.global_position).normalized()
-	input_dir = Vector2(dir.x + randf_range(-0.05, 0.05), dir.z + randf_range(-0.05, 0.05))
 
-func hurt():
-	if angry_at == null:
-		angry_at = player.last_hit
-		attack()
-	angry_at = player.last_hit
+	var do_jump := false
+	jump_timer -= delta
+	if jump_timer <= 0.0:
+		jump_timer = randf_range(1.4, 4.2)
+		if randf() < 0.45 and not player.spawning and not player.dead:
+			do_jump = true
 
-func on_player_died(dead_id, killer_id):
-	# if you died or your target died, go back to normal
-	if dead_id == player.peer_id or killer_id == player.peer_id or dead_id == angry_at:
-		angry_at = null
-		
-	if killer_id == player.peer_id:
-		player.health = Game.max_health
+	player.handle_movement(delta, do_jump, input_dir, false)
+
+	if player.spawning or player.dead:
+		target_id = 0
+		return
+
+	if fire_timer > 0.0:
+		fire_timer -= delta
+	if burst_pause > 0.0:
+		burst_pause -= delta
+	if grenade_timer > 0.0:
+		grenade_timer -= delta
+
+	var enemy := Game.get_player(target_id) if target_id != 0 else null
+	if enemy == null or not is_instance_valid(enemy) or enemy.dead or enemy.spawning:
+		target_id = 0
+		enemy = null
+
+	if enemy != null:
+		var to_enemy := enemy.global_position - player.global_position
+		var dist := to_enemy.length()
+		if dist > DETECT_RANGE * 1.25:
+			target_id = 0
+			return
+
+		# Rotate smoothly toward target (yaw only — keep bot upright!)
+		var flat_dir := Vector3(to_enemy.x, 0.0, to_enemy.z)
+		if flat_dir.length_squared() > 0.01:
+			var desired_yaw := atan2(-flat_dir.x, -flat_dir.z)
+			player.rotation.y = lerp_angle(player.rotation.y, desired_yaw, minf(delta * 8.0, 1.0))
+
+		# Pitch aim toward target
+		var horiz := maxf(Vector2(to_enemy.x, to_enemy.z).length(), 0.1)
+		player.sync_pitch = clampf(atan2(to_enemy.y, horiz), deg_to_rad(-55.0), deg_to_rad(55.0))
+
+		# Dynamic combat movement: strafe + maintain weapon-appropriate distance
+		var ideal_dist := 14.0 if player.equipped_weapon == WeaponDB.WeaponId.SHOTGUN else 32.0
+		var forward_push := 0.0
+		if dist > ideal_dist + 8.0:
+			forward_push = -1.0 # Move forward (-Z)
+		elif dist < ideal_dist - 6.0:
+			forward_push = 0.85 # Backpedal
+		input_dir = Vector2(strafe_sign * 0.85, forward_push).normalized()
+
+		if dist <= FIRE_RANGE and _has_line_of_sight(enemy):
+			if grenade_timer <= 0.0 and dist > 10.0 and dist < 55.0:
+				_throw_bot_grenade(enemy)
+				grenade_timer = randf_range(5.5, 11.0)
+
+			if fire_timer <= 0.0 and burst_pause <= 0.0:
+				_fire_bot_weapon(enemy)
+
+func _has_line_of_sight(enemy: Player) -> bool:
+	var space := get_world_3d().direct_space_state
+	var from_p := player.global_position + Vector3.UP * 0.7
+	var to_p := enemy.global_position + Vector3.UP * 0.6
+	var q := PhysicsRayQueryParameters3D.create(from_p, to_p)
+	q.collision_mask = 1 | 2
+	q.exclude = [player.get_rid()]
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return true
+	return hit["collider"] == enemy
+
+func _fire_bot_weapon(enemy: Player) -> void:
+	var wid := player.equipped_weapon
+	var spec := WeaponDB.get_weapon(wid)
+	var muzzle := player.get_muzzle_global_position()
+	var aim_pos := enemy.global_position + Vector3(randf_range(-0.9, 0.9), randf_range(0.1, 0.9), randf_range(-0.9, 0.9))
+	var base_dir := (aim_pos - muzzle).normalized()
+
+	# Bots shoot in lively bursts so combat feels energetic and fair
+	var bot_rate: float = maxf(spec["fire_rate"] * 1.45, 0.11)
+	fire_timer = bot_rate
+	if spec["auto"] and spec["fire_rate"] < 0.2:
+		burst_remaining -= 1
+		if burst_remaining <= 0:
+			burst_remaining = randi_range(4, 10)
+			burst_pause = randf_range(0.45, 1.05)
+
+	player.apply_weapon_kick(0.12)
+	var proj_type: int = spec["projectile"]
+
+	if proj_type == WeaponDB.ProjectileType.ROCKET or proj_type == WeaponDB.ProjectileType.GRENADE_SHELL:
+		var kind := ShooterProjectile.Kind.ROCKET if proj_type == WeaponDB.ProjectileType.ROCKET else ShooterProjectile.Kind.GRENADE_SHELL
+		var shot_dir := (base_dir + Vector3(randf_range(-0.04, 0.04), randf_range(-0.02, 0.06), randf_range(-0.04, 0.04))).normalized()
+		if kind == ShooterProjectile.Kind.GRENADE_SHELL:
+			shot_dir = (shot_dir + Vector3.UP * 0.22).normalized()
+		Game.spawn_projectile_rpc.rpc(
+			player.peer_id,
+			kind,
+			muzzle + shot_dir * 0.7,
+			shot_dir,
+			spec["projectile_speed"] * 0.85,
+			spec["damage"] * 0.55,
+			spec["blast_radius"],
+			spec["knockback"],
+			spec["name"]
+		)
+	else:
+		var pellets: int = spec["pellets"]
+		var spread: float = maxf(spec["spread"] * 1.65, 0.045)
+		var hit_points: Array = []
+		var hit_normals: Array = []
+		var space := get_world_3d().direct_space_state
+		for _i in range(pellets):
+			var shot_dir := (base_dir + Vector3(randf_range(-spread, spread), randf_range(-spread, spread), randf_range(-spread, spread))).normalized()
+			var q := PhysicsRayQueryParameters3D.create(muzzle, muzzle + shot_dir * spec["range"])
+			q.collision_mask = 1 | 2 | 8
+			q.exclude = [player.get_rid()]
+			var res := space.intersect_ray(q)
+			if not res.is_empty():
+				var hp: Vector3 = res["position"]
+				var hn: Vector3 = res["normal"]
+				var col = res["collider"]
+				hit_points.append(hp)
+				hit_normals.append(hn)
+				if col is Player and not col.dead and not col.spawning:
+					col.hurt(spec["damage"] * 0.52, player.peer_id, spec["name"], false)
+				elif col is ExplosiveBarrel:
+					col.take_damage(spec["damage"], player.peer_id)
+				if proj_type == WeaponDB.ProjectileType.RAIL_BEAM:
+					Game.apply_explosion_damage(hp, spec["blast_radius"], spec["damage"] * 0.45, spec["knockback"], player.peer_id, spec["name"])
+			else:
+				hit_points.append(muzzle + shot_dir * 120.0)
+				hit_normals.append(-shot_dir)
+		Game.broadcast_shot.rpc(player.peer_id, wid, muzzle, hit_points, hit_normals)
+
+func _throw_bot_grenade(enemy: Player) -> void:
+	var gid: int = [WeaponDB.GrenadeId.FRAG, WeaponDB.GrenadeId.CLUSTER, WeaponDB.GrenadeId.STICKY].pick_random()
+	var gspec := WeaponDB.get_grenade(gid)
+	var origin := player.global_position + Vector3.UP * 1.1
+	var to_enemy := (enemy.global_position - origin).normalized()
+	var throw_dir := (to_enemy + Vector3.UP * 0.36).normalized()
+	var kind := ShooterProjectile.Kind.FRAG
+	if gid == WeaponDB.GrenadeId.CLUSTER:
+		kind = ShooterProjectile.Kind.CLUSTER
+	elif gid == WeaponDB.GrenadeId.STICKY:
+		kind = ShooterProjectile.Kind.STICKY
+
+	Game.spawn_projectile_rpc.rpc(
+		player.peer_id,
+		kind,
+		origin + throw_dir * 0.8,
+		throw_dir,
+		gspec["speed"] * 0.9,
+		gspec["damage"] * 0.6,
+		gspec["blast_radius"],
+		gspec["knockback"],
+		gspec["name"]
+	)
+
+func _on_timer_timeout() -> void:
+	if not is_instance_valid(player) or player.dead:
+		return
+
+	if randf() < 0.45:
+		strafe_sign = -strafe_sign
+
+	# If strayed outside the town warzone, pull back toward center so action stays dense!
+	var offset_from_arena := Vector2(player.global_position.x - Game.ARENA_CENTER.x, player.global_position.z - Game.ARENA_CENTER.z)
+	if offset_from_arena.length() > Game.ARENA_RADIUS * 1.25:
+		var back := (Game.ARENA_CENTER - player.global_position).normalized()
+		var desired_yaw := atan2(-back.x, -back.z)
+		player.rotation.y = desired_yaw
+		input_dir = Vector2(0.0, -1.0)
+		target_id = 0
+		return
+
+	# Acquire nearest active opponent (both players AND other bots for total chaos!)
+	if target_id == 0 or randf() < 0.25:
+		var best: Player = null
+		var best_dist := DETECT_RANGE
+		for node in Game.players.get_children():
+			if not (node is Player):
+				continue
+			var cand: Player = node
+			if cand == player or cand.dead or cand.spawning:
+				continue
+			var d := player.global_position.distance_to(cand.global_position)
+			if d < best_dist:
+				best_dist = d
+				best = cand
+		if best != null:
+			target_id = best.peer_id
+		else:
+			# Roam randomly around the arena
+			player.rotation.y += randf_range(-1.4, 1.4)
+			input_dir = Vector2(randf_range(-0.4, 0.4), -1.0).normalized()
+
+func hurt(from_id: int = 0) -> void:
+	if from_id != 0 and from_id != player.peer_id:
+		target_id = from_id
+	elif player.last_hit != 0 and player.last_hit != player.peer_id:
+		target_id = player.last_hit
+
+func _on_player_died(dead_id: int, killer_id: int, _weapon_name: String) -> void:
+	if dead_id == player.peer_id:
+		target_id = 0
+		# Roll a fresh chaotic weapon on respawn!
+		_assign_random_weapon()
+	elif dead_id == target_id:
+		target_id = 0
+	if killer_id == player.peer_id and dead_id != player.peer_id:
+		player.health = minf(player.health + 30.0, Game.max_health)

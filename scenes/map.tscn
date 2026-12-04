@@ -1,9 +1,8 @@
 [gd_scene load_steps=20 format=3 uid="uid://d0kbbii8qj6we"]
 
 [ext_resource type="Script" path="res://scenes/sun.gd" id="1_e3fs7"]
-[ext_resource type="Terrain3DStorage" uid="uid://u3bjwp3rwhqa" path="res://new_terrain_3d_storage.res" id="2_j7qs3"]
-[ext_resource type="Terrain3DMaterial" uid="uid://cdlanu26qgib0" path="res://new_terrain_3d_material.tres" id="3_u7uaj"]
-[ext_resource type="Terrain3DTextureList" uid="uid://cdqhox24jv8ef" path="res://new_terrain_3d_texture_list.tres" id="4_2uch3"]
+[ext_resource type="Terrain3DMaterial" path="res://terrain_material.tres" id="3_u7uaj"]
+[ext_resource type="Terrain3DAssets" path="res://terrain_assets.tres" id="4_2uch3"]
 [ext_resource type="Shader" path="res://addons/simplegrasstextured/shaders/grass.gdshader" id="4_e2jm0"]
 [ext_resource type="Script" path="res://addons/simplegrasstextured/grass.gd" id="4_ofbk3"]
 [ext_resource type="PackedScene" uid="uid://dposlmx8l0unx" path="res://scenes/items/item.tscn" id="4_vnj4k"]
@@ -77,9 +76,10 @@ current = true
 fov = 70.0
 
 [node name="Terrain3D" type="Terrain3D" parent="."]
-storage = ExtResource("2_j7qs3")
+data_directory = "res://terrain_data"
 material = ExtResource("3_u7uaj")
-texture_list = ExtResource("4_2uch3")
+assets = ExtResource("4_2uch3")
+collision_mode = 3
 collision_layer = 65537
 collision_mask = 65537
 

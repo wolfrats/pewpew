@@ -1,252 +1,49 @@
-[gd_scene load_steps=9 format=3 uid="uid://br2tu0r2a281c"]
+[gd_scene load_steps=6 format=3 uid="uid://br2tu0r2a281c"]
 
 [ext_resource type="Script" path="res://player/player_controller.gd" id="1_fekbl"]
 [ext_resource type="PackedScene" uid="uid://ch321ysoiu1hv" path="res://UI/reticule.tscn" id="2_xpl5f"]
-[ext_resource type="Texture2D" uid="uid://dy823vuvn56ju" path="res://textures/reticule_blank.svg" id="3_qnyly"]
-[ext_resource type="Script" path="res://player/notes.gd" id="4_k2fmj"]
-[ext_resource type="PackedScene" uid="uid://b5biht1ngxx54" path="res://player/Conductor.tscn" id="5_tln8k"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_dr1ig"]
-radius = 5.0
+radius = 4.5
 
 [sub_resource type="PrismMesh" id="PrismMesh_fd380"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_t1v48"]
-albedo_color = Color(1, 0, 0, 1)
+albedo_color = Color(1, 0.1, 0.1, 1)
+emission_enabled = true
+emission = Color(1, 0.15, 0.1, 1)
+emission_energy_multiplier = 1.5
 
 [node name="PlayerController" type="Node3D"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
 script = ExtResource("1_fekbl")
 
-[node name="SpringArm3D" type="SpringArm3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 0)
-spring_length = 3.0
-margin = 0.5
+[node name="CameraPivot" type="Node3D" parent="."]
 
-[node name="PlayerCamera" type="Camera3D" parent="SpringArm3D"]
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.25, 0.3, 0)
+collision_mask = 1
+spring_length = 3.6
+margin = 0.4
+
+[node name="PlayerCamera" type="Camera3D" parent="CameraPivot/SpringArm3D"]
 current = true
-fov = 88.2881
-near = 0.25
+fov = 88.0
+near = 0.15
+far = 2000.0
 
-[node name="PlayerUI" parent="." node_paths=PackedStringArray("reticule", "rhythm_game_reticule", "aim_cast", "view_cast") instance=ExtResource("2_xpl5f")]
-reticule = NodePath("reticule")
-rhythm_game_reticule = NodePath("RhythmReticule")
-aim_cast = NodePath("../AimCast")
-view_cast = NodePath("../ViewCast")
-
-[node name="RhythmReticule" type="ReferenceRect" parent="PlayerUI"]
-visible = false
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -50.0
-offset_top = -50.0
-offset_right = 50.0
-offset_bottom = 50.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="Red" type="TextureRect" parent="PlayerUI/RhythmReticule"]
-modulate = Color(1, 0, 0, 1)
-layout_mode = 0
-offset_right = 45.0
-offset_bottom = 45.0
-texture = ExtResource("3_qnyly")
-expand_mode = 2
-
-[node name="Blue" type="TextureRect" parent="PlayerUI/RhythmReticule"]
-modulate = Color(0, 0, 1, 1)
-layout_mode = 0
-offset_left = 55.0
-offset_right = 100.0
-offset_bottom = 45.0
-texture = ExtResource("3_qnyly")
-expand_mode = 2
-flip_h = true
-
-[node name="Green" type="TextureRect" parent="PlayerUI/RhythmReticule"]
-modulate = Color(0, 1, 0, 1)
-layout_mode = 0
-offset_top = 55.0
-offset_right = 45.0
-offset_bottom = 100.0
-texture = ExtResource("3_qnyly")
-expand_mode = 2
-flip_v = true
-
-[node name="Yellow" type="TextureRect" parent="PlayerUI/RhythmReticule"]
-modulate = Color(1, 1, 0, 1)
-layout_mode = 0
-offset_left = 55.0
-offset_top = 55.0
-offset_right = 100.0
-offset_bottom = 100.0
-texture = ExtResource("3_qnyly")
-expand_mode = 2
-flip_h = true
-flip_v = true
-
-[node name="Notes" type="Control" parent="PlayerUI/RhythmReticule"]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-grow_horizontal = 2
-grow_vertical = 2
-script = ExtResource("4_k2fmj")
-
-[node name="reticule" type="ColorRect" parent="PlayerUI"]
-visible = false
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -5.0
-offset_top = -5.0
-offset_right = 5.0
-offset_bottom = 5.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="RhythmTime" type="Label" parent="PlayerUI"]
-visible = false
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.5
-anchor_top = 0.55
-anchor_right = 0.5
-anchor_bottom = 0.55
-offset_left = -20.0
-offset_top = -11.5
-offset_right = 20.0
-offset_bottom = 11.5
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="RhythmStatus" type="Label" parent="PlayerUI"]
-custom_minimum_size = Vector2(500, 0)
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.5
-anchor_top = 0.45
-anchor_right = 0.5
-anchor_bottom = 0.45
-offset_left = -20.0
-offset_top = -20.0
-offset_right = 20.0
-offset_bottom = 20.0
-grow_horizontal = 2
-grow_vertical = 2
-horizontal_alignment = 1
-
-[node name="KillFeedBG" type="ColorRect" parent="PlayerUI"]
-modulate = Color(1, 1, 1, 0)
-custom_minimum_size = Vector2(500, 300)
-layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_top = -40.0
-offset_right = 40.0
-grow_vertical = 0
-color = Color(0, 0, 0, 0.588235)
-
-[node name="KillFeed" type="RichTextLabel" parent="PlayerUI/KillFeedBG"]
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.1
-anchor_top = 0.1
-anchor_right = 0.9
-anchor_bottom = 0.9
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="HealthBarRed" type="ColorRect" parent="PlayerUI"]
-layout_mode = 1
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -250.0
-offset_top = -40.0
-offset_right = 250.0
-grow_horizontal = 2
-grow_vertical = 0
-color = Color(1, 0, 0, 1)
-
-[node name="HealthAmount" type="Label" parent="PlayerUI/HealthBarRed"]
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = 20.0
-offset_top = -11.5
-offset_right = 100.0
-offset_bottom = 11.5
-grow_horizontal = 0
-grow_vertical = 2
-
-[node name="HealthBarGreen" type="ColorRect" parent="PlayerUI/HealthBarRed"]
-layout_mode = 1
-anchors_preset = -1
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0, 1, 0, 1)
-
-[node name="GameFrame" type="ColorRect" parent="PlayerUI"]
-custom_minimum_size = Vector2(500, 300)
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0, 0, 0, 0.933333)
-
-[node name="Scores" type="RichTextLabel" parent="PlayerUI/GameFrame"]
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.1
-anchor_top = 0.1
-anchor_right = 0.9
-anchor_bottom = 0.9
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="AimCast" type="RayCast3D" parent="."]
-transform = Transform3D(1, 0, -4.47035e-08, 0, 1, 0, 4.47035e-08, 0, 1, 1.5, 0, 0)
-target_position = Vector3(0, 0, -500)
-collision_mask = 3
+[node name="PlayerUI" parent="." instance=ExtResource("2_xpl5f")]
 
 [node name="ViewCast" type="Area3D" parent="."]
 collision_layer = 0
 collision_mask = 4
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="ViewCast"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 0)
 shape = SubResource("SphereShape3D_dr1ig")
 
-[node name="Marker3D" type="Marker3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 3)
-
-[node name="Conductor" parent="." instance=ExtResource("5_tln8k")]
-
-[node name="FlubPlayer" type="AudioStreamPlayer" parent="."]
-
 [node name="HurtArrow" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0.0312157, -0.480267, -3.70101)
+visible = false
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, -0.45, -3.2)
 mesh = SubResource("PrismMesh_fd380")
 surface_material_override/0 = SubResource("StandardMaterial3D_t1v48")
 

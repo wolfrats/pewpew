@@ -1,220 +1,346 @@
-class_name PlayerController extends Node3D
+class_name PlayerController
+extends Node3D
 
-@export var look_up_max := deg_to_rad(-60)
-@export var look_down_max := deg_to_rad(60)
+@export var look_up_max := deg_to_rad(-80.0)
+@export var look_down_max := deg_to_rad(80.0)
+@export var mouse_sensitivity: float = 0.0028
 
-var lock_on_frames: int = 0
+const DEFAULT_FOV: float = 88.0
+const DEFAULT_SPRING_LEN: float = 3.6
+const ADS_SPRING_LEN: float = 1.9
+const HURT_DISTANCE: float = 2.0
+
 var items_visible: Array = []
 var item_selected: int = 0
-
-enum PLAYER_STATE {
-	IS_LOCKED_IN,
-	IS_RHYTHM_GAMING,
-	IS_A_NORMIE
-}
-
-const GRAVITY = 30.0
-const SPEED = 15.0
-const JUMP_VELOCITY = 15.0
-
-const LOCK_ON_TIME: int = 120
-const LOCK_ON_DECAY: int = 1 #subtracted every frame
-const LOCK_ON_SPEED: int = 6 #added when locking, so only LOCK_ON_SPEED - LOCK_ON_DECAY is netted per frame
-
-const DEFAULT_FOV = 88.3
-const DEFAULT_VIEW_DISTANCE = 3.0
-const DEFAULT_SPEED = 0.4
-
-const ADS_FOV = 70.2
-const ADS_VIEW_DISTANCE = 2.0
-const ADS_SPEED = 0.2
-const MIN_LOCK_DISTANCE = 2
-const HURT_DISTANCE = 2
-
-const FULL_COLOR = Color(1, 1, 1, 1)
-const TRANSLUCENT_COLOR = Color(1, 1, 1, 0.5)
-
-const OFFSET: Vector3 = Vector3(1, 0, 0)
+var pitch: float = 0.0
+var is_first_person: bool = false
+var crosshair_spread: float = 0.0
+var recoil_pitch: float = 0.0
+var grenade_cooldown: float = 0.0
+var hurt_dir: float = 0.0
+var hurt_time: Vector3 = Vector3.ONE
 
 @onready var player: Player = $".."
-@onready var aim_cast: RayCast3D = $AimCast
+@onready var camera_pivot: Node3D = $CameraPivot
+@onready var spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
+@onready var camera: Camera3D = $CameraPivot/SpringArm3D/PlayerCamera
 @onready var ui: PlayerUI = $PlayerUI
-@onready var camera: Camera3D = $SpringArm3D/PlayerCamera
-@onready var spring_arm: SpringArm3D = $SpringArm3D
-var current_state: PLAYER_STATE = PLAYER_STATE.IS_A_NORMIE
-var chosen_color: Notes.COLOR = Notes.COLOR.NONE
-var hurt_dir = 0
-var hurt_time = Vector3.ONE
-func _ready():
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED #for release yes
-	Game.player_died.connect(on_player_died.bind())
-	Game.player_hurt.connect(on_player_hurt.bind())
-	$Conductor.finished.connect(song_over.bind())
 
-func _physics_process(_delta):
-	
-	#if not player.is_on_floor():
-		#player.velocity.y -= GRAVITY * delta
-		#
-	#if Input.is_action_just_pressed("move_jump") and player.is_on_floor():
-		#player.velocity.y += JUMP_VELOCITY
-#
-	#var input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-	#var direction = (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
-	#if direction:
-		#player.velocity.x = direction.x * SPEED
-		#player.velocity.z = direction.z * SPEED
-	#else:
-		#player.velocity.x = move_toward(player.velocity.x, 0, SPEED)
-		#player.velocity.z = move_toward(player.velocity.z, 0, SPEED)
-	#player.sync_rot = rotation_degrees
-	#player.sync_pos = global_position
-	#player.move_and_slide()
+func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Game.player_died.connect(_on_player_died)
+	Game.player_hurt.connect(_on_player_hurt)
+	$HurtArrow.visible = false
+
+func _physics_process(delta: float) -> void:
+	# Hurt direction indicator arrow
 	if $HurtArrow.visible:
-		$HurtArrow.scale = hurt_time
-		$HurtArrow.global_rotation = Vector3(-PI/2, hurt_dir + PI, 0)
+		$HurtArrow.global_rotation = Vector3(-PI * 0.5, hurt_dir + PI, 0)
 		$HurtArrow.global_position.y = player.global_position.y
 		$HurtArrow.position.x = sin(hurt_dir - player.global_rotation.y) * HURT_DISTANCE
 		$HurtArrow.position.z = cos(hurt_dir - player.global_rotation.y) * HURT_DISTANCE
 		$HurtArrow.scale = hurt_time
-		hurt_time *= 0.95
+		hurt_time *= 0.94
 		if hurt_time.x < 0.1:
 			$HurtArrow.visible = false
-			
+
+	if grenade_cooldown > 0.0:
+		grenade_cooldown = maxf(grenade_cooldown - delta, 0.0)
+
+	# Smooth recoil recovery & crosshair spread decay
+	recoil_pitch = lerpf(recoil_pitch, 0.0, minf(delta * 12.0, 1.0))
+	crosshair_spread = lerpf(crosshair_spread, 0.0, minf(delta * 10.0, 1.0))
+
+	# Explosion screen shake decay
+	ShooterVFX.screen_shake = maxf(ShooterVFX.screen_shake - delta * 2.8, 0.0)
+	var shake_amt := ShooterVFX.screen_shake
+	camera.h_offset = randf_range(-shake_amt, shake_amt) * 0.35
+	camera.v_offset = randf_range(-shake_amt, shake_amt) * 0.35
+
+	# Apply pitch + recoil to camera pivot and sync to player's held weapon mount
+	camera_pivot.rotation.x = clampf(pitch + recoil_pitch, look_up_max, look_down_max)
+	player.sync_pitch = camera_pivot.rotation.x
+
+	# ADS & 1st/3rd person camera interpolation
+	var spec := WeaponDB.get_weapon(player.equipped_weapon)
+	var is_ads := Input.is_action_pressed(&"ads") and not player.dead and not player.spawning
+	var target_fov: float = spec.get("ads_fov", 64.0) if is_ads else DEFAULT_FOV
+	var target_len: float = 0.0 if is_first_person else (ADS_SPRING_LEN if is_ads else DEFAULT_SPRING_LEN)
+	var target_x: float = 0.0 if is_first_person else (1.05 if is_ads else 1.25)
+
+	camera.fov = lerpf(camera.fov, target_fov, minf(delta * 14.0, 1.0))
+	spring_arm.spring_length = lerpf(spring_arm.spring_length, target_len, minf(delta * 14.0, 1.0))
+	spring_arm.position.x = lerpf(spring_arm.position.x, target_x, minf(delta * 14.0, 1.0))
+	if player.has_node("MeshInstance3D"):
+		player.get_node("MeshInstance3D").visible = not is_first_person
+	if player.has_node("Visor"):
+		player.get_node("Visor").visible = not is_first_person
+
+	# Hover labels & pickup check (E to pick up, auto-pickup for health/ammo!)
 	get_tree().call_group("items", "hide_label")
-	
-	if current_state == PLAYER_STATE.IS_A_NORMIE and $Conductor.playing:
-		$Conductor.stop()
-		
-	if current_state != PLAYER_STATE.IS_LOCKED_IN:
-		lock_on_frames = max(lock_on_frames - LOCK_ON_DECAY, 0)
-	
-	if Input.is_action_pressed("ads") and player.held_item > 0:
-		spring_arm.spring_length = lerpf(spring_arm.spring_length, ADS_VIEW_DISTANCE, ADS_SPEED)
-		camera.fov = lerpf(camera.fov, ADS_FOV, ADS_SPEED)
+	_prune_visible_items()
+	var hovered_item: Item = null
+	for it in items_visible:
+		if not it.taken:
+			if it.pickup_type == "health" and player.health < Game.max_health:
+				Game.pickup.rpc(it.item_id, player.peer_id)
+				continue
+			elif it.pickup_type == "ammo":
+				Game.pickup.rpc(it.item_id, player.peer_id)
+				continue
+			if hovered_item == null:
+				hovered_item = it
+
+	if hovered_item != null:
+		hovered_item.show_label()
+		if Input.is_action_just_pressed(&"pick_up"):
+			Game.pickup.rpc(hovered_item.item_id, player.peer_id)
+
+	# Crosshair target detection
+	var aim_hit := _raycast_from_camera(350.0)
+	if not aim_hit.is_empty() and (aim_hit["collider"] is Player or aim_hit["collider"] is ExplosiveBarrel):
+		ui.set_reticule_state("ENEMY")
+	elif hovered_item != null:
+		ui.set_reticule_state("ITEM")
 	else:
-		spring_arm.spring_length = lerpf(spring_arm.spring_length, DEFAULT_VIEW_DISTANCE, DEFAULT_SPEED)
-		camera.fov = lerpf(camera.fov, DEFAULT_FOV, DEFAULT_SPEED)
-	if current_state == PLAYER_STATE.IS_LOCKED_IN || current_state == PLAYER_STATE.IS_RHYTHM_GAMING and ui.target.global_position.distance_to(player.global_position) > MIN_LOCK_DISTANCE:
-		player.look_at(ui.target.global_position + (player.global_position - camera.global_position))
-	if current_state != PLAYER_STATE.IS_LOCKED_IN:
-		lock_on_frames = max(lock_on_frames - LOCK_ON_DECAY, 0)
+		ui.set_reticule_state("DEFAULT")
 
-	var raycast_target = aim_cast.get_collider()
-	if (raycast_target == null or raycast_target is Terrain3D) and items_visible.size() > item_selected:
-		raycast_target = items_visible[item_selected]
-	
+	# Continuous / automatic firing while left mouse is held
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not player.dead and not player.spawning:
+		if Input.is_action_pressed(&"shoot"):
+			if spec["auto"] or Input.is_action_just_pressed(&"shoot"):
+				_try_fire_weapon(delta, is_ads)
+			if player.equipped_weapon == WeaponDB.WeaponId.MINIGUN:
+				player.spin_weapon_barrels(delta)
 
+func _prune_visible_items() -> void:
+	var kept: Array = []
+	for it in items_visible:
+		if is_instance_valid(it) and it is Item:
+			kept.append(it)
+	items_visible = kept
 
-	match raycast_target:
-		var r when r is Item:
-			change_reticule_color(ui.RETICULE_COLOR["ITEM"])
-			raycast_target.show_label()
-			if Input.is_action_just_pressed(&"pick_up") and not raycast_target.taken:
-				Game.pickup.rpc(raycast_target.item_id)
-				player.held_item = raycast_target.item_id
-				player.held_color = raycast_target.skin
-		var r when r is Player:
-			if not current_state == PLAYER_STATE.IS_RHYTHM_GAMING:
-				if Input.is_action_pressed(&"ads") and player.held_item > 0:
-					lock_on_frames = min(lock_on_frames + LOCK_ON_SPEED, LOCK_ON_TIME)
-				change_reticule_color(ui.RETICULE_COLOR["ENEMY" if lock_on_frames < LOCK_ON_TIME else "LOCK"])
-				if lock_on_frames >= LOCK_ON_TIME && Input.is_action_pressed(&"ads"):
-					current_state = PLAYER_STATE.IS_LOCKED_IN
-				elif Input.is_action_just_released(&"ads"):
-					current_state = PLAYER_STATE.IS_A_NORMIE
-				ui.target = r
-		_: 
-			change_reticule_color(ui.RETICULE_COLOR["DEFAULT"])
-			if current_state != PLAYER_STATE.IS_RHYTHM_GAMING:
-				current_state = PLAYER_STATE.IS_A_NORMIE
+func _raycast_from_camera(max_dist: float) -> Dictionary:
+	var space := get_world_3d().direct_space_state
+	var origin := camera.global_position
+	var forward := -camera.global_transform.basis.z
+	var q := PhysicsRayQueryParameters3D.create(origin, origin + forward * max_dist)
+	q.collision_mask = 1 | 2 | 8
+	q.exclude = [player.get_rid()]
+	return space.intersect_ray(q)
 
-	$PlayerUI/RhythmReticule/Red.self_modulate = FULL_COLOR if chosen_color == Notes.COLOR.RED else TRANSLUCENT_COLOR
-	$PlayerUI/RhythmReticule/Blue.self_modulate = FULL_COLOR if chosen_color == Notes.COLOR.BLUE else TRANSLUCENT_COLOR
-	$PlayerUI/RhythmReticule/Green.self_modulate = FULL_COLOR if chosen_color == Notes.COLOR.GREEN else TRANSLUCENT_COLOR
-	$PlayerUI/RhythmReticule/Yellow.self_modulate = FULL_COLOR if chosen_color == Notes.COLOR.YELLOW else TRANSLUCENT_COLOR
+func _try_fire_weapon(_delta: float, is_ads: bool) -> void:
+	if player.fire_cooldown > 0.0 or player.is_reloading:
+		return
+	var wid := player.equipped_weapon
+	if not player.owned_weapons.has(wid):
+		return
+	var state: Dictionary = player.owned_weapons[wid]
+	var spec := WeaponDB.get_weapon(wid)
 
-func change_reticule_color(color: Color):
-	ui.reticule.color = color
+	if state["mag"] <= 0:
+		if state["reserve"] > 0:
+			player.start_reload()
+		else:
+			player.fire_cooldown = 0.25
+			SoundFX.play_2d(self, "empty", -6.0, 0.08)
+		return
 
-func _input(event):
-	if event.is_action_pressed(&"cycle_selection"):
-		item_selected += 1
-		if item_selected >= items_visible.size():
-			item_selected = 0
-	if event is InputEventMouseMotion and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
-		if current_state == PLAYER_STATE.IS_A_NORMIE:
-			player.rotation.y += event.relative.x * -0.005
-			player.rotation.x = clamp(player.rotation.x + event.relative.y * -0.005, look_up_max, look_down_max)
-		if event.relative.x > 0 and event.relative.y < 0:
-			chosen_color = Notes.COLOR.BLUE
-		if event.relative.x < 0 and event.relative.y < 0:
-			chosen_color = Notes.COLOR.RED
-		if event.relative.x > 0 and event.relative.y > 0:
-			chosen_color = Notes.COLOR.YELLOW
-		if event.relative.x < 0 and event.relative.y > 0:
-			chosen_color = Notes.COLOR.GREEN
-	if event.is_action_pressed(&"shoot"):
-		var hit_state = $PlayerUI/RhythmReticule/Notes.try_hit(chosen_color)
-		if hit_state == Notes.NOTE_STATE.MISS:
-			#animate the reticule wing of the chosen color
-			ui.you_effed_it(chosen_color)
-			pass
-		if hit_state != Notes.NOTE_STATE.MISS and ui.target != null and player.held_item > 0:
-			var guitar = Game.get_item(player.held_item)
-			var damage = guitar.base_damage
-			match hit_state:
-				Notes.NOTE_STATE.PERFECT:
-					damage *= guitar.perfect_multiplier
-				Notes.NOTE_STATE.GOOD:
-					damage *= 1
-				_:
-					damage *= guitar.bad_multiplier
-			ui.target.hurt(damage)
-	if event.is_action_released(&"ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE
-	if event.is_action_pressed(&"rhythm_game") and current_state == PLAYER_STATE.IS_RHYTHM_GAMING:
-		$Conductor.fade()
-		player.health *= 0.8
-		current_state = PLAYER_STATE.IS_A_NORMIE
-	if event.is_action_pressed(&"rhythm_game") && current_state == PLAYER_STATE.IS_LOCKED_IN:
-		current_state = PLAYER_STATE.IS_RHYTHM_GAMING
-		lock_on_frames = 0
-		$PlayerUI/RhythmReticule/Notes.restart()
+	state["mag"] -= 1
+	player.fire_cooldown = spec["fire_rate"]
 
+	# Compute exact aim point from center of screen
+	var aim_hit := _raycast_from_camera(spec["range"])
+	var aim_point: Vector3 = aim_hit["position"] if not aim_hit.is_empty() else (camera.global_position - camera.global_transform.basis.z * spec["range"])
+	var muzzle_pos := player.get_muzzle_global_position()
+	var base_dir := (aim_point - muzzle_pos).normalized()
 
-func _on_view_cast_body_entered(body):
-	if not items_visible.has(body):
+	# Recoil, weapon kick, crosshair bloom, and camera punch
+	var rec: float = spec["recoil"]
+	recoil_pitch = clampf(recoil_pitch + deg_to_rad(rec * (0.55 if is_ads else 0.95)), 0.0, deg_to_rad(14.0))
+	player.apply_weapon_kick(clampf(rec * 0.055, 0.05, 0.35))
+	crosshair_spread = clampf(crosshair_spread + rec * 5.0, 0.0, 48.0)
+	if rec >= 3.5:
+		ShooterVFX.add_screen_shake(rec * 0.06)
+
+	var spread: float = spec["ads_spread"] if is_ads else spec["spread"]
+	var proj_type: int = spec["projectile"]
+
+	if proj_type == WeaponDB.ProjectileType.ROCKET or proj_type == WeaponDB.ProjectileType.GRENADE_SHELL:
+		var shot_dir := _apply_spread(base_dir, spread)
+		var kind := ShooterProjectile.Kind.ROCKET if proj_type == WeaponDB.ProjectileType.ROCKET else ShooterProjectile.Kind.GRENADE_SHELL
+		if kind == ShooterProjectile.Kind.GRENADE_SHELL:
+			shot_dir = (shot_dir + Vector3.UP * 0.14).normalized()
+		Game.spawn_projectile_rpc.rpc(
+			player.peer_id,
+			kind,
+			muzzle_pos + shot_dir * 0.5,
+			shot_dir,
+			spec["projectile_speed"],
+			spec["damage"],
+			spec["blast_radius"],
+			spec["knockback"],
+			spec["name"]
+		)
+	else:
+		# Hitscan (Assault Rifle, Shotgun multi-pellet, SMG, Minigun) or Piercing Railgun!
+		var pellets: int = spec["pellets"]
+		var hit_points: Array = []
+		var hit_normals: Array = []
+		var space := get_world_3d().direct_space_state
+		var max_range: float = spec["range"]
+
+		for _p in range(pellets):
+			var shot_dir := _apply_spread(base_dir, spread)
+			var ray_origin := camera.global_position
+			var ray_dir := (aim_point - ray_origin).normalized()
+			ray_dir = _apply_spread(ray_dir, spread)
+			var q := PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_dir * max_range)
+			q.collision_mask = 1 | 2 | 8
+			q.exclude = [player.get_rid()]
+			var res := space.intersect_ray(q)
+
+			if not res.is_empty():
+				var hp: Vector3 = res["position"]
+				var hn: Vector3 = res["normal"]
+				var col = res["collider"]
+				hit_points.append(hp)
+				hit_normals.append(hn)
+
+				if col is Player and not col.dead and not col.spawning:
+					var is_headshot: bool = hp.y > col.global_position.y + 0.42
+					var dmg: float = spec["damage"] * (1.5 if is_headshot else 1.0)
+					col.hurt(dmg, player.peer_id, spec["name"], is_headshot)
+					var kb: Vector3 = (shot_dir + Vector3.UP * 0.25).normalized() * float(spec["knockback"])
+					Game.apply_knockback_rpc.rpc(col.peer_id, kb)
+				elif col is ExplosiveBarrel:
+					col.take_damage(spec["damage"], player.peer_id)
+
+				# Railgun causes a plasma blast at the impact point too!
+				if proj_type == WeaponDB.ProjectileType.RAIL_BEAM:
+					Game.apply_explosion_damage(hp, spec["blast_radius"], spec["damage"] * 0.6, spec["knockback"], player.peer_id, spec["name"])
+			else:
+				hit_points.append(muzzle_pos + shot_dir * max_range)
+				hit_normals.append(-shot_dir)
+
+		Game.broadcast_shot.rpc(player.peer_id, wid, muzzle_pos, hit_points, hit_normals)
+
+	# Auto-reload when magazine hits 0
+	if state["mag"] <= 0 and state["reserve"] > 0:
+		player.start_reload()
+
+func _try_throw_grenade() -> void:
+	if grenade_cooldown > 0.0 or player.dead or player.spawning:
+		return
+	var gid := player.active_grenade
+	var count: int = player.grenades.get(gid, 0)
+	if count <= 0:
+		# Try switching to any grenade type we still have!
+		for k in player.grenades.keys():
+			if player.grenades[k] > 0:
+				player.active_grenade = k
+				gid = k
+				count = player.grenades[k]
+				break
+	if count <= 0:
+		SoundFX.play_2d(self, "empty", -6.0)
+		return
+
+	player.grenades[gid] = count - 1
+	grenade_cooldown = 0.55
+
+	var gspec := WeaponDB.get_grenade(gid)
+	var throw_origin := player.global_position + Vector3.UP * 0.8 - camera.global_transform.basis.z * 0.8
+	var throw_dir := (-camera.global_transform.basis.z + Vector3.UP * 0.28).normalized()
+	var kind := ShooterProjectile.Kind.FRAG
+	if gid == WeaponDB.GrenadeId.CLUSTER:
+		kind = ShooterProjectile.Kind.CLUSTER
+	elif gid == WeaponDB.GrenadeId.STICKY:
+		kind = ShooterProjectile.Kind.STICKY
+
+	Game.spawn_projectile_rpc.rpc(
+		player.peer_id,
+		kind,
+		throw_origin,
+		throw_dir,
+		gspec["speed"],
+		gspec["damage"],
+		gspec["blast_radius"],
+		gspec["knockback"],
+		gspec["name"]
+	)
+
+func _apply_spread(dir: Vector3, spread: float) -> Vector3:
+	if spread <= 0.0:
+		return dir
+	var jitter := Vector3(
+		randf_range(-spread, spread),
+		randf_range(-spread, spread),
+		randf_range(-spread, spread)
+	)
+	return (dir + jitter).normalized()
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var sens := mouse_sensitivity * (0.6 if Input.is_action_pressed(&"ads") else 1.0)
+		player.rotation.y -= event.relative.x * sens
+		pitch = clampf(pitch - event.relative.y * sens, look_up_max, look_down_max)
+
+	if event.is_action_pressed(&"ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
+
+	if event.is_action_pressed(&"reload"):
+		player.start_reload()
+	elif event.is_action_pressed(&"throw_grenade"):
+		_try_throw_grenade()
+	elif event.is_action_pressed(&"cycle_grenade"):
+		player.active_grenade = (player.active_grenade + 1) % WeaponDB.get_grenade_count()
+		SoundFX.play_2d(self, "reload", -12.0, 0.12)
+	elif event.is_action_pressed(&"toggle_camera"):
+		is_first_person = not is_first_person
+	elif event.is_action_pressed(&"weapon_next"):
+		player.cycle_weapon(-1)
+	elif event.is_action_pressed(&"weapon_prev"):
+		player.cycle_weapon(1)
+	else:
+		for i in range(WeaponDB.get_weapon_count()):
+			if event.is_action_pressed("weapon_%d" % (i + 1)):
+				player.select_weapon(i)
+				break
+
+func _on_view_cast_body_entered(body: Node) -> void:
+	if body is Item and not items_visible.has(body):
 		items_visible.append(body)
 
-func _on_view_cast_body_exited(body):
-	items_visible.pop_at(items_visible.find(body))
+func _on_view_cast_body_exited(body: Node) -> void:
+	var idx := items_visible.find(body)
+	if idx >= 0:
+		items_visible.remove_at(idx)
 
-func on_player_died(dead_id, killer_id):
-	# if you died or your target died, go back to normal
-	if (ui.target != null and dead_id == ui.target.peer_id) or dead_id == player.peer_id:
-		current_state = PLAYER_STATE.IS_A_NORMIE
-		$Conductor.fade()
-		
-	if killer_id == player.peer_id:
-		player.health = Game.max_health
+func _on_player_died(dead_id: int, killer_id: int, _weapon_name: String) -> void:
+	if killer_id == player.peer_id and dead_id != player.peer_id:
+		# Reward aggressive chaotic kills with a small heal + extra grenade!
+		player.health = minf(player.health + 25.0, Game.max_health)
+		player.grenades[player.active_grenade] = mini(player.grenades.get(player.active_grenade, 0) + 1, 8)
+		SoundFX.play_2d(self, "kill", -3.0, 0.05)
 
-func on_player_hurt(pid, from):
-	# if you died or your target died, go back to normal
+func _on_player_hurt(pid: int, from: int, _damage: float, _is_crit: bool) -> void:
 	if pid != player.peer_id:
 		return
-		
-	var enemy = Game.get_player(from)
-	if enemy == null: 
+	var enemy := Game.get_player(from)
+	if enemy == null or enemy == player:
 		return
-		
 	$HurtArrow.visible = true
 	$HurtArrow.scale = Vector3.ONE
 	hurt_time = Vector3.ONE
-	hurt_dir= Vector2(player.global_position.z, player.global_position.x).angle_to_point(Vector2(enemy.global_position.z, enemy.global_position.x))
-	$HurtArrow.global_rotation = Vector3(-PI/2, hurt_dir + PI, 0)
+	hurt_dir = Vector2(player.global_position.z, player.global_position.x).angle_to_point(
+		Vector2(enemy.global_position.z, enemy.global_position.x)
+	)
+	$HurtArrow.global_rotation = Vector3(-PI * 0.5, hurt_dir + PI, 0)
 	$HurtArrow.position.x = sin(hurt_dir - player.global_rotation.y) * HURT_DISTANCE
 	$HurtArrow.position.z = cos(hurt_dir - player.global_rotation.y) * HURT_DISTANCE
-
-func song_over():
-	player.health = -1
