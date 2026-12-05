@@ -1,7 +1,7 @@
 extends Node3D
 
-const DETECT_RANGE: float = 175.0
-const FIRE_RANGE: float = 145.0
+const DETECT_RANGE: float = 210.0
+const FIRE_RANGE: float = 165.0
 
 @onready var player: Player = $".."
 var input_dir: Vector2 = Vector2.ZERO
@@ -55,6 +55,9 @@ func _physics_process(delta: float) -> void:
 		jump_timer = randf_range(1.4, 4.2)
 		if randf() < 0.45 and not player.spawning and not player.dead:
 			do_jump = true
+	# Hop over low barriers/crates/curbs when pushing into cover or architecture
+	if not player.spawning and not player.dead and player.is_on_wall() and player.is_on_floor():
+		do_jump = true
 
 	player.handle_movement(delta, do_jump, input_dir, false)
 
@@ -241,6 +244,15 @@ func _on_timer_timeout() -> void:
 				best = cand
 		if best != null:
 			target_id = best.peer_id
+		elif not Game.map_ai_waypoints.is_empty() and randf() < 0.65:
+			# Patrol toward a landmark / vertical POI so action flows across towers & outposts
+			var wp: Vector3 = Game.map_ai_waypoints.pick_random()
+			var to_wp := Vector3(wp.x - player.global_position.x, 0.0, wp.z - player.global_position.z)
+			if to_wp.length() > 8.0:
+				player.rotation.y = atan2(-to_wp.x, -to_wp.z)
+			else:
+				player.rotation.y += randf_range(-1.4, 1.4)
+			input_dir = Vector2(randf_range(-0.25, 0.25), -1.0).normalized()
 		else:
 			# Roam randomly around the arena
 			player.rotation.y += randf_range(-1.4, 1.4)

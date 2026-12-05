@@ -5,7 +5,7 @@ const GRAVITY: float = 30.0
 const SPEED: float = 16.0
 const SPRINT_SPEED: float = 24.0
 const JUMP_VELOCITY: float = 15.0
-const SPAWN_HEIGHT: float = 70.0
+const SPAWN_HEIGHT: float = 78.0
 
 @export var score: int = 0
 @export var sync_pos: Vector3 = Vector3.ZERO
@@ -218,6 +218,19 @@ func apply_pickup(pickup_type: String, wid: int) -> void:
 func add_knockback(impulse: Vector3) -> void:
 	knockback_vel += impulse
 	velocity.y = maxf(velocity.y, 0.0) + impulse.y * 0.72
+
+func can_local_simulate() -> bool:
+	if _is_locally_controlled_human():
+		return true
+	return peer_id < 0 and (multiplayer.is_server() or Game.is_offline_solo)
+
+func launch(launch_vel: Vector3) -> void:
+	spawning = false
+	velocity.y = maxf(launch_vel.y, velocity.y)
+	knockback_vel.x = launch_vel.x
+	knockback_vel.z = launch_vel.z
+	velocity.x = launch_vel.x
+	velocity.z = launch_vel.z
 
 func respawn_full() -> void:
 	score = 0

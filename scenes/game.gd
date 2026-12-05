@@ -13,14 +13,15 @@ const PLAYER_SCENE_PATH: String = "res://player/player.tscn"
 const PLAYER_CONTROLLER_SCENE_PATH: String = "res://player/player_controller.tscn"
 const AI_SCENE_PATH: String = "res://player/ai.tscn"
 const FastTerrainCollisionScript := preload("res://scenes/fast_terrain_collision.gd")
+const MapExpansionBuilderScript := preload("res://scenes/map_features/map_expansion_builder.gd")
 const max_health: float = 100.0
 const max_score: int = 15
 const game_timer: float = 20.0
 const max_players: int = 30
 
-# Central warzone around the town buildings on the terrain
+# Central warzone around the expanded vertical town & exploration outposts
 const ARENA_CENTER := Vector3(280.0, 0.0, -140.0)
-const ARENA_RADIUS: float = 115.0
+const ARENA_RADIUS: float = 155.0
 
 enum GAME_TYPES {
 	BATTLE_ROYALE = 13370,
@@ -68,6 +69,12 @@ var _legacy_items_template: Node = null
 var _terrain_collision: StaticBody3D = null
 var _static_map_children: Array[Node] = []
 var _warmup_frames_left: int = 0
+
+# Procedural verticality & exploration expansion data
+var map_landmarks: Array[Dictionary] = []
+var map_ai_waypoints: Array[Vector3] = []
+var _expansion_pickups: Array[Dictionary] = []
+var _expansion_barrels: Array[Vector3] = []
 
 func _ready() -> void:
 	set_process(false)
@@ -228,6 +235,13 @@ func _build_warm_map_base() -> void:
 			terrain.data.add_region(_preloaded_regions[i], i == last_idx)
 		_preloaded_regions.clear()
 
+	# Build deterministic vertical POIs, skybridges, tunnels, rooftop access & jump pads!
+	var expansion: Dictionary = MapExpansionBuilderScript.build(_warm_map, terrain)
+	map_landmarks = expansion["landmarks"]
+	map_ai_waypoints = expansion["ai_waypoints"]
+	_expansion_pickups = expansion["pickups"]
+	_expansion_barrels = expansion["barrels"]
+
 	_static_map_children.clear()
 	for child in _warm_map.get_children():
 		_static_map_children.append(child)
@@ -334,17 +348,32 @@ func start_solo(mode: GAME_TYPES, p_name: String) -> void:
 	load_map()
 
 func get_terrain_height(xz_pos: Vector3) -> float:
-	if map != null and map.has_node("Terrain3D"):
-		var terrain := map.get_node("Terrain3D")
+	var target_map := map if map != null else _warm_map
+	if target_map != null and target_map.has_node("Terrain3D"):
+		var terrain := target_map.get_node("Terrain3D")
 		if terrain.data != null:
 			var h: float = terrain.data.get_height(xz_pos)
 			if not is_nan(h) and absf(h) < 10000.0:
 				return h
 	return 0.0
 
-func get_random_arena_spawn(drop_height: float = 65.0) -> Vector3:
+func get_landmark_at(pos: Vector3) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d2 := INF
+	for lm in map_landmarks:
+		var c: Vector3 = lm["center"]
+		var r: float = lm["radius"]
+		var dx := pos.x - c.x
+		var dz := pos.z - c.z
+		var d2 := dx * dx + dz * dz
+		if d2 <= r * r and d2 < best_d2:
+			best_d2 = d2
+			best = lm
+	return best
+
+func get_random_arena_spawn(drop_height: float = 78.0) -> Vector3:
 	var angle := randf() * TAU
-	var dist := randf_range(12.0, ARENA_RADIUS)
+	var dist := randf_range(16.0, ARENA_RADIUS * 0.88)
 	var pos := ARENA_CENTER + Vector3(cos(angle) * dist, 0.0, sin(angle) * dist)
 	var ground_y := get_terrain_height(pos)
 	return Vector3(pos.x, ground_y + drop_height, pos.z)
@@ -421,57 +450,66 @@ func _populate_chaotic_arena() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261204 # Deterministic across server & clients!
 
-	# Spawn heavy weapons, medkits, and ammo/grenade crates around the town warzone
-	var arena_pickups: Array = [
-		{"type": "weapon", "wid": WeaponDB.WeaponId.ROCKET_LAUNCHER, "pos": Vector3(270, 0, -110)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.MINIGUN, "pos": Vector3(310, 0, -145)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.RAILGUN, "pos": Vector3(245, 0, -165)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.GRENADE_LAUNCHER, "pos": Vector3(340, 0, -115)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.SHOTGUN, "pos": Vector3(285, 0, -90)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.SMG, "pos": Vector3(235, 0, -125)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.ROCKET_LAUNCHER, "pos": Vector3(360, 0, -180)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.MINIGUN, "pos": Vector3(205, 0, -140)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.RAILGUN, "pos": Vector3(325, 0, -210)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.GRENADE_LAUNCHER, "pos": Vector3(260, 0, -210)},
-		{"type": "health", "wid": 0, "pos": Vector3(275, 0, -140)},
-		{"type": "health", "wid": 0, "pos": Vector3(330, 0, -130)},
-		{"type": "health", "wid": 0, "pos": Vector3(230, 0, -180)},
-		{"type": "health", "wid": 0, "pos": Vector3(375, 0, -105)},
-		{"type": "ammo", "wid": 0, "pos": Vector3(295, 0, -125)},
-		{"type": "ammo", "wid": 0, "pos": Vector3(255, 0, -150)},
-		{"type": "ammo", "wid": 0, "pos": Vector3(345, 0, -160)},
-		{"type": "ammo", "wid": 0, "pos": Vector3(215, 0, -110)},
-		{"type": "ammo", "wid": 0, "pos": Vector3(310, 0, -195)},
+	# Ground-level plaza pickups around open courtyards (elevated/POI pickups come from MapExpansionBuilder!)
+	var ground_pickups: Array = [
+		{"type": "weapon", "wid": WeaponDB.WeaponId.SHOTGUN, "pos": Vector3(246, 0, -112)},
+		{"type": "weapon", "wid": WeaponDB.WeaponId.SMG, "pos": Vector3(312, 0, -162)},
+		{"type": "weapon", "wid": WeaponDB.WeaponId.ROCKET_LAUNCHER, "pos": Vector3(252, 0, -176)},
+		{"type": "weapon", "wid": WeaponDB.WeaponId.GRENADE_LAUNCHER, "pos": Vector3(308, 0, -104)},
+		{"type": "health", "wid": 0, "pos": Vector3(244, 0, -148)},
+		{"type": "health", "wid": 0, "pos": Vector3(310, 0, -138)},
+		{"type": "health", "wid": 0, "pos": Vector3(276, 0, -184)},
+		{"type": "ammo", "wid": 0, "pos": Vector3(260, 0, -104)},
+		{"type": "ammo", "wid": 0, "pos": Vector3(296, 0, -176)},
+		{"type": "ammo", "wid": 0, "pos": Vector3(178, 0, -158)},
+		{"type": "ammo", "wid": 0, "pos": Vector3(382, 0, -144)},
 	]
 
-	for p in arena_pickups:
-		var item: Item = item_scene.instantiate()
-		item.pickup_type = p["type"]
-		item.weapon_id = p["wid"]
-		item.item_id = new_item_id()
-		if p["type"] == "weapon":
-			item.item_name = WeaponDB.get_weapon(p["wid"])["name"]
-		elif p["type"] == "health":
-			item.item_name = "Medkit"
-		else:
-			item.item_name = "Ammo & Grenades"
+	for p in ground_pickups:
 		var pos: Vector3 = p["pos"]
 		pos.y = get_terrain_height(pos) + 0.6
-		items_node.add_child(item)
-		item.global_position = pos
-		item.og_pos = pos
-		item.sync_pos = pos
+		_spawn_arena_pickup(items_node, item_scene, p["type"], p["wid"], pos)
 
-	# Scatter 28 explosive barrels in clusters for glorious chain reactions!
-	for i in range(28):
+	# Elevated rooftop, tower, crane, bunker & outpost exploration loot!
+	for ep in _expansion_pickups:
+		_spawn_arena_pickup(items_node, item_scene, ep["type"], ep["wid"], ep["pos"])
+
+	# Place explosive barrels on bridges, bunker interiors, rooftops, and street choke points!
+	var barrel_idx := 0
+	for bpos in _expansion_barrels:
 		var barrel := ExplosiveBarrel.new()
-		barrel.name = "Barrel_%d" % i
+		barrel.name = "Barrel_%d" % barrel_idx
+		barrel_idx += 1
+		barrels_node.add_child(barrel)
+		barrel.global_position = bpos
+
+	# Scatter 16 additional ground barrels across the outer valley & courtyards for chain reactions
+	for _i in range(16):
+		var barrel := ExplosiveBarrel.new()
+		barrel.name = "Barrel_%d" % barrel_idx
+		barrel_idx += 1
 		var ang := rng.randf() * TAU
-		var dist := rng.randf_range(10.0, ARENA_RADIUS * 1.05)
+		var dist := rng.randf_range(36.0, ARENA_RADIUS * 0.92)
 		var bpos := ARENA_CENTER + Vector3(cos(ang) * dist, 0.0, sin(ang) * dist)
 		bpos.y = get_terrain_height(bpos)
 		barrels_node.add_child(barrel)
 		barrel.global_position = bpos
+
+func _spawn_arena_pickup(items_node: Node, item_scene: PackedScene, pickup_type: String, wid: int, pos: Vector3) -> void:
+	var item: Item = item_scene.instantiate()
+	item.pickup_type = pickup_type
+	item.weapon_id = wid
+	item.item_id = new_item_id()
+	if pickup_type == "weapon":
+		item.item_name = WeaponDB.get_weapon(wid)["name"]
+	elif pickup_type == "health":
+		item.item_name = "Medkit"
+	else:
+		item.item_name = "Ammo & Grenades"
+	items_node.add_child(item)
+	item.global_position = pos
+	item.og_pos = pos
+	item.sync_pos = pos
 
 func spawn_player(id: int, initial_weapon: int = -1) -> Player:
 	if id == 1 and is_dedicated_server:

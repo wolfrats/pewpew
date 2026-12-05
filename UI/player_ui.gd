@@ -54,6 +54,15 @@ var _kill_feed_timer: float = 0.0
 var _scoreboard_bg: ColorRect
 var _scoreboard_text: RichTextLabel
 
+var _zone_panel: ColorRect
+var _zone_name_label: Label
+var _zone_meta_label: Label
+var _discovery_banner: Label
+var _discovery_sub_label: Label
+var _discovery_timer: float = 0.0
+var _discovered_landmarks: Dictionary = {}
+var _current_landmark_id: String = ""
+
 var _reticule_state: String = "DEFAULT"
 
 func _ready() -> void:
@@ -281,6 +290,61 @@ func _build_hud() -> void:
 	_scoreboard_text.add_theme_font_size_override("normal_font_size", 20)
 	_scoreboard_bg.add_child(_scoreboard_text)
 
+	# 11. Top-Left Exploration Zone, Compass & Altitude Panel
+	_zone_panel = ColorRect.new()
+	_zone_panel.offset_left = 14
+	_zone_panel.offset_right = 340
+	_zone_panel.offset_top = 12
+	_zone_panel.offset_bottom = 78
+	_zone_panel.color = Color(0.04, 0.06, 0.10, 0.66)
+	_zone_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_zone_panel)
+
+	_zone_name_label = Label.new()
+	_zone_name_label.position = Vector2(12, 8)
+	_zone_name_label.size = Vector2(304, 28)
+	_zone_name_label.add_theme_font_size_override("font_size", 19)
+	_zone_name_label.add_theme_color_override("font_color", Color(0.45, 0.92, 1.0))
+	_zone_name_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_zone_name_label.add_theme_constant_override("outline_size", 5)
+	_zone_name_label.text = "VALLEY OUTSKIRTS"
+	_zone_panel.add_child(_zone_name_label)
+
+	_zone_meta_label = Label.new()
+	_zone_meta_label.position = Vector2(12, 36)
+	_zone_meta_label.size = Vector2(304, 24)
+	_zone_meta_label.add_theme_font_size_override("font_size", 14)
+	_zone_meta_label.add_theme_color_override("font_color", Color(0.88, 0.92, 0.98, 0.9))
+	_zone_meta_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_zone_meta_label.add_theme_constant_override("outline_size", 4)
+	_zone_meta_label.text = "N 0°  |  ALT +0m  |  0/10 Explored"
+	_zone_panel.add_child(_zone_meta_label)
+
+	# 12. Landmark Discovery Toast Banner
+	_discovery_banner = Label.new()
+	_discovery_banner.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_discovery_banner.offset_top = 108
+	_discovery_banner.offset_bottom = 144
+	_discovery_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_discovery_banner.add_theme_font_size_override("font_size", 28)
+	_discovery_banner.add_theme_color_override("font_color", Color(0.42, 0.95, 1.0))
+	_discovery_banner.add_theme_color_override("font_outline_color", Color.BLACK)
+	_discovery_banner.add_theme_constant_override("outline_size", 8)
+	_discovery_banner.visible = false
+	add_child(_discovery_banner)
+
+	_discovery_sub_label = Label.new()
+	_discovery_sub_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_discovery_sub_label.offset_top = 144
+	_discovery_sub_label.offset_bottom = 172
+	_discovery_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_discovery_sub_label.add_theme_font_size_override("font_size", 16)
+	_discovery_sub_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35))
+	_discovery_sub_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_discovery_sub_label.add_theme_constant_override("outline_size", 5)
+	_discovery_sub_label.visible = false
+	add_child(_discovery_sub_label)
+
 func _make_rect(parent: Node, pos: Vector2, sz: Vector2, col: Color) -> ColorRect:
 	var r := ColorRect.new()
 	r.position = pos
@@ -392,6 +456,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		_kill_feed_bg.modulate.a = lerpf(_kill_feed_bg.modulate.a, 0.0, minf(delta * 4.0, 1.0))
 
+	# Exploration zone, compass heading, altitude & landmark discovery toast
+	_update_exploration_hud(delta)
+
 	# Scoreboard (Tab or Game Over)
 	var is_over := Game.globalstate != null and Game.globalstate.is_game_over
 	if Input.is_action_pressed(&"cycle_selection") or is_over:
@@ -437,6 +504,60 @@ func _on_player_died(killed_id: int, killer_id: int, weapon_name: String) -> voi
 			_streak_label.text = titles[mini(_kill_streak, titles.size() - 1)]
 			_streak_timer = 2.6
 			_streak_label.visible = true
+
+func _update_exploration_hud(delta: float) -> void:
+	if _zone_name_label == null or _zone_meta_label == null:
+		return
+
+	var pos := player.global_position
+	var ground_y := Game.get_terrain_height(pos)
+	var alt := maxi(int(round(pos.y - ground_y)), 0)
+
+	# Cardinal heading (N = -Z, E = +X, S = +Z, W = -X)
+	var fwd := -player.global_transform.basis.z
+	var deg := fposmod(rad_to_deg(atan2(fwd.x, -fwd.z)), 360.0)
+	var dirs := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+	var cardinal: String = dirs[int(floor((deg + 22.5) / 45.0)) % 8]
+
+	var lm := Game.get_landmark_at(pos)
+	var total_lms := Game.map_landmarks.size()
+	if not lm.is_empty():
+		var lm_id: String = lm["id"]
+		_zone_name_label.text = lm["name"]
+		_zone_name_label.add_theme_color_override("font_color", Color(0.45, 0.92, 1.0))
+		_current_landmark_id = lm_id
+		if not player.spawning and not player.dead and not _discovered_landmarks.has(lm_id):
+			_discovered_landmarks[lm_id] = true
+			var count := _discovered_landmarks.size()
+			if total_lms > 0 and count >= total_lms:
+				_discovery_banner.text = "ALL %d LANDMARKS EXPLORED!" % total_lms
+				_discovery_sub_label.text = "%s  —  %s" % [lm["name"], lm["subtitle"]]
+			else:
+				_discovery_banner.text = "DISCOVERED: %s" % lm["name"]
+				_discovery_sub_label.text = "%s  •  %d / %d Landmarks" % [lm["subtitle"], count, total_lms]
+			_discovery_timer = 3.2
+			_discovery_banner.visible = true
+			_discovery_sub_label.visible = true
+			_discovery_banner.modulate.a = 1.0
+			_discovery_sub_label.modulate.a = 1.0
+			SoundFX.play_2d(self, "pickup", -6.0, 0.04)
+	else:
+		_current_landmark_id = ""
+		_zone_name_label.text = "VALLEY OUTSKIRTS"
+		_zone_name_label.add_theme_color_override("font_color", Color(0.82, 0.86, 0.92))
+
+	var alt_str := "ALT +%dm" % alt if alt >= 2 else "GROUND"
+	_zone_meta_label.text = "%s %03d°  |  %s  |  %d/%d Landmarks" % [cardinal, int(round(deg)) % 360, alt_str, _discovered_landmarks.size(), total_lms]
+
+	if _discovery_timer > 0.0:
+		_discovery_timer -= delta
+		if _discovery_timer <= 0.0:
+			_discovery_banner.visible = false
+			_discovery_sub_label.visible = false
+		elif _discovery_timer < 0.7:
+			var a := clampf(_discovery_timer / 0.7, 0.0, 1.0)
+			_discovery_banner.modulate.a = a
+			_discovery_sub_label.modulate.a = a
 
 func _populate_scoreboard(is_over: bool) -> void:
 	_scoreboard_text.clear()

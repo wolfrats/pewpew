@@ -43,6 +43,7 @@ static func _generate_all_streams() -> void:
 		"hitmarker": _make_tone_burst(0.045, 1800.0, 900.0, 0.4),
 		"kill": _make_kill_chime(0.26),
 		"empty": _make_tone_burst(0.04, 420.0, 260.0, 0.25),
+		"jump_pad": _make_jump_pad(0.32),
 	}
 	_cache = generated
 	_initialized = true
@@ -241,4 +242,21 @@ static func _make_kill_chime(duration: float) -> AudioStreamWAV:
 		var freq := 587.0 if u < 0.35 else (880.0 if u < 0.65 else 1175.0)
 		phase += TAU * freq / float(SAMPLE_RATE)
 		buf[i] = sin(phase) * (1.0 - u * 0.85) * 0.4
+	return _build_wav(buf)
+
+static func _make_jump_pad(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var phase := 0.0
+	var sub_phase := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var env := sin(minf(u * 5.0, 1.0) * PI * 0.5) * exp(-t * 5.2)
+		var freq := lerpf(160.0, 740.0, pow(u, 0.65))
+		phase += TAU * freq / float(SAMPLE_RATE)
+		sub_phase += TAU * (freq * 0.5) / float(SAMPLE_RATE)
+		var sample := (sin(phase) * 0.65 + sin(sub_phase) * 0.45) * env
+		buf[i] = clampf(sample * 0.85, -1.0, 1.0)
 	return _build_wav(buf)
