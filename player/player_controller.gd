@@ -12,6 +12,7 @@ const HURT_DISTANCE: float = 2.0
 
 var items_visible: Array = []
 var item_selected: int = 0
+var _last_hovered_item: Item = null
 var pitch: float = 0.0
 var is_first_person: bool = false
 var crosshair_spread: float = 0.0
@@ -77,7 +78,6 @@ func _physics_process(delta: float) -> void:
 		player.get_node("Visor").visible = not is_first_person
 
 	# Hover labels & pickup check (E to pick up, auto-pickup for health/ammo!)
-	get_tree().call_group("items", "hide_label")
 	_prune_visible_items()
 	var hovered_item: Item = null
 	for it in items_visible:
@@ -91,10 +91,14 @@ func _physics_process(delta: float) -> void:
 			if hovered_item == null:
 				hovered_item = it
 
-	if hovered_item != null:
-		hovered_item.show_label()
-		if Input.is_action_just_pressed(&"pick_up"):
-			Game.pickup.rpc(hovered_item.item_id, player.peer_id)
+	if _last_hovered_item != hovered_item:
+		if _last_hovered_item != null and is_instance_valid(_last_hovered_item):
+			_last_hovered_item.hide_label()
+		_last_hovered_item = hovered_item
+		if hovered_item != null:
+			hovered_item.show_label()
+	if hovered_item != null and Input.is_action_just_pressed(&"pick_up"):
+		Game.pickup.rpc(hovered_item.item_id, player.peer_id)
 
 	# Crosshair target detection
 	var aim_hit := _raycast_from_camera(350.0)
@@ -166,29 +170,47 @@ func _try_fire_weapon(_delta: float, is_ads: bool) -> void:
 	var spread: float = spec["ads_spread"] if is_ads else spec["spread"]
 	var proj_type: int = spec["projectile"]
 
-	if proj_type == WeaponDB.ProjectileType.ROCKET or proj_type == WeaponDB.ProjectileType.GRENADE_SHELL:
-		var shot_dir := _apply_spread(base_dir, spread)
-		var kind := ShooterProjectile.Kind.ROCKET if proj_type == WeaponDB.ProjectileType.ROCKET else ShooterProjectile.Kind.GRENADE_SHELL
-		if kind == ShooterProjectile.Kind.GRENADE_SHELL:
-			shot_dir = (shot_dir + Vector3.UP * 0.14).normalized()
-		Game.spawn_projectile_rpc.rpc(
-			player.peer_id,
-			kind,
-			muzzle_pos + shot_dir * 0.5,
-			shot_dir,
-			spec["projectile_speed"],
-			spec["damage"],
-			spec["blast_radius"],
-			spec["knockback"],
-			spec["name"]
-		)
+	if proj_type in [
+		WeaponDB.ProjectileType.ROCKET,
+		WeaponDB.ProjectileType.GRENADE_SHELL,
+		WeaponDB.ProjectileType.PLASMA_BOLT,
+		WeaponDB.ProjectileType.FLAME,
+		WeaponDB.ProjectileType.MICRO_ROCKET,
+	]:
+		var kind := ShooterProjectile.Kind.ROCKET
+		if proj_type == WeaponDB.ProjectileType.GRENADE_SHELL:
+			kind = ShooterProjectile.Kind.GRENADE_SHELL
+		elif proj_type == WeaponDB.ProjectileType.PLASMA_BOLT:
+			kind = ShooterProjectile.Kind.PLASMA_BOLT
+		elif proj_type == WeaponDB.ProjectileType.FLAME:
+			kind = ShooterProjectile.Kind.FLAME
+		elif proj_type == WeaponDB.ProjectileType.MICRO_ROCKET:
+			kind = ShooterProjectile.Kind.MICRO_ROCKET
+
+		var salvo_count: int = spec.get("pellets", 1)
+		for _s in range(salvo_count):
+			var shot_dir := _apply_spread(base_dir, spread)
+			if kind == ShooterProjectile.Kind.GRENADE_SHELL:
+				shot_dir = (shot_dir + Vector3.UP * 0.14).normalized()
+			Game.spawn_projectile_rpc.rpc(
+				player.peer_id,
+				kind,
+				muzzle_pos + shot_dir * 0.5,
+				shot_dir,
+				spec["projectile_speed"],
+				spec["damage"],
+				spec["blast_radius"],
+				spec["knockback"],
+				spec["name"]
+			)
 	else:
-		# Hitscan (Assault Rifle, Shotgun multi-pellet, SMG, Minigun) or Piercing Railgun!
+		# Hitscan (AR, Shotgun, SMG, Minigun, Sniper), Piercing Railgun, or Chain-Lightning Tesla Cannon!
 		var pellets: int = spec["pellets"]
 		var hit_points: Array = []
 		var hit_normals: Array = []
 		var space := get_world_3d().direct_space_state
 		var max_range: float = spec["range"]
+		var headshot_mult: float = spec.get("headshot_mult", 1.5)
 
 		for _p in range(pellets):
 			var shot_dir := _apply_spread(base_dir, spread)
@@ -209,16 +231,20 @@ func _try_fire_weapon(_delta: float, is_ads: bool) -> void:
 
 				if col is Player and not col.dead and not col.spawning:
 					var is_headshot: bool = hp.y > col.global_position.y + 0.42
-					var dmg: float = spec["damage"] * (1.5 if is_headshot else 1.0)
+					var dmg: float = spec["damage"] * (headshot_mult if is_headshot else 1.0)
 					col.hurt(dmg, player.peer_id, spec["name"], is_headshot)
 					var kb: Vector3 = (shot_dir + Vector3.UP * 0.25).normalized() * float(spec["knockback"])
 					Game.apply_knockback_rpc.rpc(col.peer_id, kb)
 				elif col is ExplosiveBarrel:
 					col.take_damage(spec["damage"], player.peer_id)
 
-				# Railgun causes a plasma blast at the impact point too!
 				if proj_type == WeaponDB.ProjectileType.RAIL_BEAM:
 					Game.apply_explosion_damage(hp, spec["blast_radius"], spec["damage"] * 0.6, spec["knockback"], player.peer_id, spec["name"])
+				elif proj_type == WeaponDB.ProjectileType.LIGHTNING_ARC and (col is Player or col is ExplosiveBarrel):
+					var chain_pts := Game.apply_chain_lightning(hp, col, player.peer_id, spec["damage"] * 0.65, spec.get("chain_count", 2), spec.get("chain_radius", 18.0), spec["knockback"] * 0.7, spec["name"])
+					for cp in chain_pts:
+						hit_points.append(cp)
+						hit_normals.append(Vector3.UP)
 			else:
 				hit_points.append(muzzle_pos + shot_dir * max_range)
 				hit_normals.append(-shot_dir)
@@ -257,6 +283,8 @@ func _try_throw_grenade() -> void:
 		kind = ShooterProjectile.Kind.CLUSTER
 	elif gid == WeaponDB.GrenadeId.STICKY:
 		kind = ShooterProjectile.Kind.STICKY
+	elif gid == WeaponDB.GrenadeId.IMPULSE:
+		kind = ShooterProjectile.Kind.IMPULSE
 
 	Game.spawn_projectile_rpc.rpc(
 		player.peer_id,

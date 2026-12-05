@@ -76,6 +76,7 @@ func _build_visual() -> void:
 		var band := MeshInstance3D.new()
 		band.mesh = _shared_band_mesh
 		band.material_override = _shared_band_mat
+		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		band.position = Vector3(0, y, 0)
 		_visual.add_child(band)
 

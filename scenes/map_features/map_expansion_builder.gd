@@ -7,10 +7,12 @@ extends RefCounted
 # and a jump-pad launch network — all snapped accurately to Terrain3D heights.
 
 static var _mat_cache: Dictionary = {}
-static var _box_mesh_cache: Dictionary = {}
-static var _cyl_mesh_cache: Dictionary = {}
+static var _unit_box_mesh: BoxMesh = null
+static var _unit_cyl_meshes: Dictionary = {}
 static var _box_shape_cache: Dictionary = {}
 static var _cyl_shape_cache: Dictionary = {}
+
+const BATCH_CELL_SIZE: float = 100.0
 
 var _terrain: Node = null
 var _is_headless: bool = false
@@ -19,6 +21,7 @@ var _world_body: StaticBody3D = null
 var _visual_root: Node3D = null
 var _pads_root: Node3D = null
 var _lights_root: Node3D = null
+var _visual_batches: Dictionary = {}
 
 var _landmarks: Array[Dictionary] = []
 var _pickups: Array[Dictionary] = []
@@ -86,6 +89,7 @@ func _execute(parent_map: Node, terrain: Node) -> Dictionary:
 	_build_existing_building_upgrades(cit_y, crane_y, ne_y)
 	_build_outer_outposts()
 	_build_street_cover_and_parkour()
+	_flush_visual_batches()
 
 	return {
 		"root": _root,
@@ -137,14 +141,11 @@ static func _get_mat(col: Color, metallic: float, roughness: float, emission: Co
 static func _qvec(v: Vector3) -> Vector3:
 	return Vector3(snappedf(v.x, 0.05), snappedf(v.y, 0.05), snappedf(v.z, 0.05))
 
-static func _get_box_mesh(size: Vector3) -> BoxMesh:
-	var q := _qvec(size)
-	if _box_mesh_cache.has(q):
-		return _box_mesh_cache[q]
-	var m := BoxMesh.new()
-	m.size = q
-	_box_mesh_cache[q] = m
-	return m
+static func _get_unit_box_mesh() -> BoxMesh:
+	if _unit_box_mesh == null:
+		_unit_box_mesh = BoxMesh.new()
+		_unit_box_mesh.size = Vector3.ONE
+	return _unit_box_mesh
 
 static func _get_box_shape(size: Vector3) -> BoxShape3D:
 	var q := _qvec(size)
@@ -155,16 +156,16 @@ static func _get_box_shape(size: Vector3) -> BoxShape3D:
 	_box_shape_cache[q] = s
 	return s
 
-static func _get_cyl_mesh(radius: float, height: float, segs: int = 12) -> CylinderMesh:
-	var key := "%.2f|%.2f|%d" % [snappedf(radius, 0.05), snappedf(height, 0.05), segs]
-	if _cyl_mesh_cache.has(key):
-		return _cyl_mesh_cache[key]
+static func _get_unit_cyl_mesh(segs: int = 12) -> CylinderMesh:
+	var bucket := 14 if segs > 10 else 8
+	if _unit_cyl_meshes.has(bucket):
+		return _unit_cyl_meshes[bucket]
 	var m := CylinderMesh.new()
-	m.top_radius = radius
-	m.bottom_radius = radius
-	m.height = height
-	m.radial_segments = segs
-	_cyl_mesh_cache[key] = m
+	m.top_radius = 1.0
+	m.bottom_radius = 1.0
+	m.height = 1.0
+	m.radial_segments = bucket
+	_unit_cyl_meshes[bucket] = m
 	return m
 
 static func _get_cyl_shape(radius: float, height: float) -> CylinderShape3D:
@@ -176,6 +177,42 @@ static func _get_cyl_shape(radius: float, height: float) -> CylinderShape3D:
 	s.height = height
 	_cyl_shape_cache[key] = s
 	return s
+
+func _queue_visual(mesh: Mesh, mat: StandardMaterial3D, xf: Transform3D, cast_shadow: bool) -> void:
+	var cx := int(floor(xf.origin.x / BATCH_CELL_SIZE))
+	var cz := int(floor(xf.origin.z / BATCH_CELL_SIZE))
+	var key := "%d|%d|%d|%d|%d" % [mesh.get_instance_id(), mat.get_instance_id(), 1 if cast_shadow else 0, cx, cz]
+	if not _visual_batches.has(key):
+		_visual_batches[key] = {
+			"mesh": mesh,
+			"mat": mat,
+			"shadow": cast_shadow,
+			"transforms": [],
+		}
+	_visual_batches[key]["transforms"].append(xf)
+
+func _flush_visual_batches() -> void:
+	if _is_headless or _visual_batches.is_empty():
+		_visual_batches.clear()
+		return
+	for key in _visual_batches:
+		var batch: Dictionary = _visual_batches[key]
+		var xforms: Array = batch["transforms"]
+		var count := xforms.size()
+		if count == 0:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = batch["mesh"]
+		mm.instance_count = count
+		for i in range(count):
+			mm.set_instance_transform(i, xforms[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = batch["mat"]
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if batch["shadow"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_visual_root.add_child(mmi)
+	_visual_batches.clear()
 
 # ------------------------------------------------------------------------------
 # Geometry & Terrain Helpers
@@ -209,11 +246,8 @@ func _add_box(center: Vector3, size: Vector3, mat: StandardMaterial3D, rot_deg: 
 
 func _add_box_xf(xf: Transform3D, size: Vector3, mat: StandardMaterial3D, collide: bool = true) -> void:
 	if not _is_headless and mat != null:
-		var mi := MeshInstance3D.new()
-		mi.mesh = _get_box_mesh(size)
-		mi.material_override = mat
-		mi.transform = xf
-		_visual_root.add_child(mi)
+		var cast_shadow := collide and not mat.emission_enabled
+		_queue_visual(_get_unit_box_mesh(), mat, xf.scaled_local(size), cast_shadow)
 	if collide:
 		var col := CollisionShape3D.new()
 		col.shape = _get_box_shape(size)
@@ -224,11 +258,8 @@ func _add_cyl(center: Vector3, radius: float, height: float, mat: StandardMateri
 	var basis := Basis.from_euler(Vector3(deg_to_rad(rot_deg.x), deg_to_rad(rot_deg.y), deg_to_rad(rot_deg.z)))
 	var xf := Transform3D(basis, center)
 	if not _is_headless and mat != null:
-		var mi := MeshInstance3D.new()
-		mi.mesh = _get_cyl_mesh(radius, height, segs)
-		mi.material_override = mat
-		mi.transform = xf
-		_visual_root.add_child(mi)
+		var cast_shadow := collide and not mat.emission_enabled
+		_queue_visual(_get_unit_cyl_mesh(segs), mat, xf.scaled_local(Vector3(radius, height, radius)), cast_shadow)
 	if collide:
 		var col := CollisionShape3D.new()
 		col.shape = _get_cyl_shape(radius, height)
@@ -316,6 +347,9 @@ func _add_light(pos: Vector3, col: Color, energy: float = 3.5, range_m: float = 
 	l.light_energy = energy
 	l.omni_range = range_m
 	l.shadow_enabled = false
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 48.0
+	l.distance_fade_length = 18.0
 	l.position = pos
 	_lights_root.add_child(l)
 
@@ -445,8 +479,8 @@ func _build_central_citadel() -> float:
 	# Citadel Pickups & Barrels across all 4 vertical tiers
 	_reg_pickup("health", 0, Vector3(cx - 7.5, floor0_y + 0.6, cz))
 	_reg_pickup("ammo", 0, Vector3(cx + 7.5, floor0_y + 0.6, cz))
-	_reg_pickup("weapon", WeaponDB.WeaponId.SHOTGUN, Vector3(cx, tier1_y + 0.6, cz - 8.5))
-	_reg_pickup("weapon", WeaponDB.WeaponId.ROCKET_LAUNCHER, Vector3(cx, tier2_y + 0.6, cz - 6.6))
+	_reg_pickup("weapon", WeaponDB.WeaponId.PLASMA_RIFLE, Vector3(cx, tier1_y + 0.6, cz - 8.5))
+	_reg_pickup("weapon", WeaponDB.WeaponId.QUAD_ROCKET, Vector3(cx, tier2_y + 0.6, cz - 6.6))
 	_reg_pickup("ammo", 0, Vector3(cx + 6.8, tier2_y + 0.6, cz + 6.5))
 	_reg_pickup("weapon", WeaponDB.WeaponId.RAILGUN, Vector3(cx, tier3_y + 0.6, cz - 1.5))
 	_reg_pickup("health", 0, Vector3(cx + 3.2, tier3_y + 0.6, cz - 3.5))
@@ -551,11 +585,11 @@ func _build_crane_yard(cit_base_y: float) -> float:
 	_add_ramp(Vector3(256.5, boom_y, crz + 1.8), Vector3(hang_x + 3.5, hang_y, crz + 2.5), 2.6, 0.38, _m_grate, _m_hazard_yellow, 0.2)
 
 	# Pickups & Barrels in Crane Yard
-	_reg_pickup("weapon", WeaponDB.WeaponId.SMG, Vector3(194.0, base_y + 0.6, -144.0)) # inside hollow container
+	_reg_pickup("weapon", WeaponDB.WeaponId.FLAMETHROWER, Vector3(194.0, base_y + 0.6, -144.0)) # inside hollow container
 	_reg_pickup("health", 0, Vector3(210.0, base_y + 0.6, -154.0)) # inside hollow container
 	_reg_pickup("weapon", WeaponDB.WeaponId.MINIGUN, Vector3(194.0, deck2_y + 0.6, -141.0)) # high container stack
 	_reg_pickup("ammo", 0, Vector3(crx + 2.0, crane_cab_y + 0.6, crz + 1.5)) # crane cab
-	_reg_pickup("weapon", WeaponDB.WeaponId.RAILGUN, Vector3(hang_x, hang_y + 0.6, crz)) # hanging cargo cage!
+	_reg_pickup("weapon", WeaponDB.WeaponId.SNIPER, Vector3(hang_x, hang_y + 0.6, crz)) # hanging cargo cage!
 	_reg_pickup("health", 0, Vector3(230.0, boom_y + 0.6, crz)) # mid crane boom!
 
 	_reg_barrel(Vector3(204.0, base_y + 0.1, -148.0))
@@ -652,9 +686,9 @@ func _build_festival_soundstage(cit_base_y: float) -> float:
 	_add_pillar(245.0, -110.0, (truss_y + cit_base_y + 7.0) * 0.5 - 0.3, 1.4, 1.4, _m_steel_dark, 6.0, true)
 
 	# Pickups & Barrels at Soundstage
-	_reg_pickup("weapon", WeaponDB.WeaponId.SHOTGUN, Vector3(cx - 3.5, stage_y + 0.6, cz + 5.0)) # backstage green room
+	_reg_pickup("weapon", WeaponDB.WeaponId.FLAMETHROWER, Vector3(cx - 3.5, stage_y + 0.6, cz + 5.0)) # backstage green room
 	_reg_pickup("health", 0, Vector3(cx + 3.5, stage_y + 0.6, cz + 5.0)) # backstage green room
-	_reg_pickup("weapon", WeaponDB.WeaponId.GRENADE_LAUNCHER, Vector3(cx, truss_y + 0.6, cz - 6.8)) # lighting truss
+	_reg_pickup("weapon", WeaponDB.WeaponId.TESLA_CANNON, Vector3(cx, truss_y + 0.6, cz - 6.8)) # lighting truss
 	_reg_pickup("ammo", 0, Vector3(cx, stage_y + 0.6, cz - 2.0)) # center stage
 
 	_reg_barrel(Vector3(cx + 8.0, stage_y, cz + 5.0))
@@ -740,7 +774,7 @@ func _build_east_bunker(cit_base_y: float) -> float:
 	_add_jump_pad(Vector3(cx + 10.5, roof_y, cz + 11.0), Vector3(24.0, 30.0, 15.0), Color(0.15, 0.92, 1.0), 2.1)
 
 	# Pickups & Barrels inside tunnels and on roof
-	_reg_pickup("weapon", WeaponDB.WeaponId.GRENADE_LAUNCHER, Vector3(cx - 9.0, floor_y + 0.6, cz - 9.0)) # NW armory room
+	_reg_pickup("weapon", WeaponDB.WeaponId.TESLA_CANNON, Vector3(cx - 9.0, floor_y + 0.6, cz - 9.0)) # NW armory room
 	_reg_pickup("health", 0, Vector3(cx, floor_y + 0.6, cz)) # central tunnel hub
 	_reg_pickup("ammo", 0, Vector3(cx + 9.0, floor_y + 0.6, cz + 9.0)) # SE tunnel corner
 	_reg_pickup("weapon", WeaponDB.WeaponId.MINIGUN, Vector3(cx - 3.0, roof_y + 0.6, cz)) # bunker roof terrace
@@ -1005,7 +1039,7 @@ func _build_north_ridge_outpost() -> void:
 	# Southbound Express Launch Pad arcing back over Building3 onto the North Skyway!
 	_add_jump_pad(Vector3(cx, deck_y, cz + 3.0), Vector3(0.0, 30.0, 28.0), Color(0.15, 0.92, 1.0), 2.1)
 
-	_reg_pickup("weapon", WeaponDB.WeaponId.RAILGUN, Vector3(cx - 3.5, deck_y + 0.6, cz - 1.0))
+	_reg_pickup("weapon", WeaponDB.WeaponId.SNIPER, Vector3(cx - 3.5, deck_y + 0.6, cz - 1.0))
 	_reg_pickup("health", 0, Vector3(cx, floor_y + 0.6, cz))
 	_reg_pickup("ammo", 0, Vector3(cx + 3.5, deck_y + 0.6, cz - 1.0))
 	_reg_barrel(Vector3(cx + 4.0, floor_y, cz + 3.5))
@@ -1041,7 +1075,7 @@ func _build_east_cliff_relay() -> void:
 	# High-powered Westbound Slingshot Jump Pad launching right over Building4/5 into the town!
 	_add_jump_pad(Vector3(cx - 1.5, deck2_y, cz - 1.0), Vector3(-34.0, 32.0, 5.0), Color(1.0, 0.45, 0.12), 2.3)
 
-	_reg_pickup("weapon", WeaponDB.WeaponId.ROCKET_LAUNCHER, Vector3(cx + 2.5, deck2_y + 0.6, cz + 1.0))
+	_reg_pickup("weapon", WeaponDB.WeaponId.PLASMA_RIFLE, Vector3(cx + 2.5, deck2_y + 0.6, cz + 1.0))
 	_reg_pickup("health", 0, Vector3(cx + 4.5, deck1_y + 0.6, cz + 5.0))
 	_reg_pickup("ammo", 0, Vector3(cx - 5.0, deck1_y + 0.6, cz - 3.0))
 	_reg_barrel(Vector3(cx + 1.5, deck1_y, cz + 6.0))
@@ -1079,7 +1113,7 @@ func _build_south_canyon_ruins() -> void:
 	# Northbound Jump Pad on the West Viaduct Span launching onto Building1/2 rooftops!
 	_add_jump_pad(Vector3(cx - 10.0, arch_y, cz - 1.0), Vector3(-6.0, 31.0, -25.0), Color(0.15, 0.92, 1.0), 2.1)
 
-	_reg_pickup("weapon", WeaponDB.WeaponId.MINIGUN, Vector3(cx + 10.5, g_mid + 0.6, cz)) # hidden under arch
+	_reg_pickup("weapon", WeaponDB.WeaponId.QUAD_ROCKET, Vector3(cx + 10.5, g_mid + 0.6, cz)) # hidden under arch
 	_reg_pickup("health", 0, Vector3(cx + 12.0, arch_y + 0.6, cz)) # east span top
 	_reg_pickup("ammo", 0, Vector3(cx - 14.0, arch_y + 0.6, cz)) # west span top
 	_reg_barrel(Vector3(cx, _h(cx, cz), cz))

@@ -87,13 +87,16 @@ func _is_locally_controlled_human() -> bool:
 func _init_starter_loadout() -> void:
 	owned_weapons.clear()
 	if Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH:
-		# Instant chaotic Deathmatch starter kit: AR, Shotgun, SMG, Rocket Launcher, Grenade Launcher!
+		# Instant chaotic Deathmatch starter kit (find Minigun, Railgun, Volt Arc Cannon & Hydra Quad-Launcher on the map!)
 		for wid in [
 			WeaponDB.WeaponId.ASSAULT_RIFLE,
 			WeaponDB.WeaponId.SHOTGUN,
 			WeaponDB.WeaponId.SMG,
 			WeaponDB.WeaponId.ROCKET_LAUNCHER,
 			WeaponDB.WeaponId.GRENADE_LAUNCHER,
+			WeaponDB.WeaponId.SNIPER,
+			WeaponDB.WeaponId.PLASMA_RIFLE,
+			WeaponDB.WeaponId.FLAMETHROWER,
 		]:
 			var s := WeaponDB.get_weapon(wid)
 			owned_weapons[wid] = {"mag": s["mag_size"], "reserve": s["max_reserve"]}
@@ -101,15 +104,17 @@ func _init_starter_loadout() -> void:
 			WeaponDB.GrenadeId.FRAG: 4,
 			WeaponDB.GrenadeId.CLUSTER: 3,
 			WeaponDB.GrenadeId.STICKY: 3,
+			WeaponDB.GrenadeId.IMPULSE: 4,
 		}
 	else:
-		# Battle Royale: start with AR + 2 Frags + 1 Cluster, loot heavy guns around the map!
+		# Battle Royale: start with AR + grenades, loot heavy & energy guns around the map!
 		var ar := WeaponDB.get_weapon(WeaponDB.WeaponId.ASSAULT_RIFLE)
 		owned_weapons[WeaponDB.WeaponId.ASSAULT_RIFLE] = {"mag": ar["mag_size"], "reserve": ar["mag_size"] * 3}
 		grenades = {
 			WeaponDB.GrenadeId.FRAG: 2,
 			WeaponDB.GrenadeId.CLUSTER: 1,
 			WeaponDB.GrenadeId.STICKY: 1,
+			WeaponDB.GrenadeId.IMPULSE: 2,
 		}
 	if peer_id >= 0:
 		equipped_weapon = WeaponDB.WeaponId.ASSAULT_RIFLE
@@ -208,7 +213,13 @@ func apply_pickup(pickup_type: String, wid: int) -> void:
 		else:
 			owned_weapons[wid]["mag"] = s["mag_size"]
 			owned_weapons[wid]["reserve"] = s["max_reserve"]
-		if was_new or wid >= WeaponDB.WeaponId.ROCKET_LAUNCHER:
+		if was_new or wid in [
+			WeaponDB.WeaponId.ROCKET_LAUNCHER,
+			WeaponDB.WeaponId.MINIGUN,
+			WeaponDB.WeaponId.RAILGUN,
+			WeaponDB.WeaponId.TESLA_CANNON,
+			WeaponDB.WeaponId.QUAD_ROCKET,
+		]:
 			equipped_weapon = wid
 			is_reloading = false
 			reload_time_left = 0.0

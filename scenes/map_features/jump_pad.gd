@@ -105,6 +105,7 @@ func _build_visual() -> void:
 		var ring := MeshInstance3D.new()
 		ring.mesh = _ring_mesh
 		ring.material_override = glow_mat
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var sc := pad_radius * (0.95 - i * 0.28)
 		ring.scale = Vector3(sc, 0.7, sc)
 		ring.position = Vector3(0.0, 0.36 + i * 0.35, 0.0)
@@ -115,6 +116,7 @@ func _build_visual() -> void:
 	_arrow = MeshInstance3D.new()
 	_arrow.mesh = _chevron_mesh
 	_arrow.material_override = glow_mat
+	_arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_arrow.position = Vector3(0.0, 1.15, 0.0)
 	var horiz := Vector3(launch_velocity.x, 0.0, launch_velocity.z)
 	if horiz.length() > 1.0:
@@ -133,6 +135,9 @@ func _physics_process(delta: float) -> void:
 			_cooldowns.erase(k)
 
 	if DisplayServer.get_name() == "headless":
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and cam.global_position.distance_squared_to(global_position) > 22500.0:
 		return
 	_pulse_time += delta * 3.4
 	for i in range(_rings.size()):

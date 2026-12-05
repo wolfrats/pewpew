@@ -57,6 +57,7 @@ var _scoreboard_text: RichTextLabel
 var _zone_panel: ColorRect
 var _zone_name_label: Label
 var _zone_meta_label: Label
+var _fps_label: Label
 var _discovery_banner: Label
 var _discovery_sub_label: Label
 var _discovery_timer: float = 0.0
@@ -64,6 +65,15 @@ var _discovered_landmarks: Dictionary = {}
 var _current_landmark_id: String = ""
 
 var _reticule_state: String = "DEFAULT"
+var _last_reticule_color: Color = Color(-1, -1, -1, -1)
+var _cached_hotbar_key: String = ""
+var _cached_weapon_name: String = ""
+var _cached_ammo_text: String = ""
+var _cached_grenade_text: String = ""
+var _cached_health_text: String = ""
+var _cached_match_status: String = ""
+var _hud_slow_timer: float = 0.0
+var _fps_timer: float = 0.0
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -133,11 +143,11 @@ func _build_hud() -> void:
 	_streak_label.visible = false
 	add_child(_streak_label)
 
-	# 5. Top-Right Compact Controls Legend
+	# 5. Top-Right Compact Controls Legend & FPS Counter
 	var controls := Label.new()
 	controls.anchor_left = 1.0
 	controls.anchor_right = 1.0
-	controls.offset_left = -350
+	controls.offset_left = -380
 	controls.offset_right = -14
 	controls.offset_top = 12
 	controls.offset_bottom = 170
@@ -146,8 +156,23 @@ func _build_hud() -> void:
 	controls.add_theme_color_override("font_color", Color(0.92, 0.94, 0.98, 0.78))
 	controls.add_theme_color_override("font_outline_color", Color.BLACK)
 	controls.add_theme_constant_override("outline_size", 4)
-	controls.text = "LMB Fire  |  RMB Aim  |  Shift Sprint\nR Reload  |  G / MMB Grenade  |  Q Cycle Grenade\n1-7 / Wheel Weapons  |  E Pickup  |  V 1st/3rd Cam\nTab Scoreboard  |  Esc Cursor"
+	controls.text = "LMB Fire  |  RMB Aim  |  Shift Sprint\nR Reload  |  G / MMB Grenade  |  Q Cycle Grenade\n1-0/-/= / Wheel Weapons  |  E Pickup  |  V 1st/3rd Cam\nTab Scoreboard  |  Esc Cursor"
 	add_child(controls)
+
+	_fps_label = Label.new()
+	_fps_label.anchor_left = 1.0
+	_fps_label.anchor_right = 1.0
+	_fps_label.offset_left = -160
+	_fps_label.offset_right = -14
+	_fps_label.offset_top = 98
+	_fps_label.offset_bottom = 124
+	_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_fps_label.add_theme_font_size_override("font_size", 16)
+	_fps_label.add_theme_color_override("font_color", Color(0.45, 1.0, 0.55, 0.92))
+	_fps_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_fps_label.add_theme_constant_override("outline_size", 4)
+	_fps_label.text = "FPS: --"
+	add_child(_fps_label)
 
 	# 6. Center Dead / Respawn Banner
 	_dead_banner = Label.new()
@@ -197,30 +222,30 @@ func _build_hud() -> void:
 	w_panel.anchor_right = 1.0
 	w_panel.anchor_top = 1.0
 	w_panel.anchor_bottom = 1.0
-	w_panel.offset_left = -430
+	w_panel.offset_left = -496
 	w_panel.offset_right = -16
-	w_panel.offset_top = -178
+	w_panel.offset_top = -196
 	w_panel.offset_bottom = -16
 	w_panel.color = Color(0.05, 0.07, 0.11, 0.72)
 	add_child(w_panel)
 
 	_weapon_name_label = Label.new()
 	_weapon_name_label.position = Vector2(16, 10)
-	_weapon_name_label.size = Vector2(390, 32)
+	_weapon_name_label.size = Vector2(456, 32)
 	_weapon_name_label.add_theme_font_size_override("font_size", 22)
 	_weapon_name_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
 	w_panel.add_child(_weapon_name_label)
 
 	_ammo_label = Label.new()
-	_ammo_label.position = Vector2(16, 40)
-	_ammo_label.size = Vector2(390, 44)
+	_ammo_label.position = Vector2(16, 38)
+	_ammo_label.size = Vector2(456, 44)
 	_ammo_label.add_theme_font_size_override("font_size", 34)
 	_ammo_label.add_theme_color_override("font_color", Color.WHITE)
 	w_panel.add_child(_ammo_label)
 
 	_reload_bar_bg = ColorRect.new()
-	_reload_bar_bg.position = Vector2(16, 86)
-	_reload_bar_bg.size = Vector2(382, 8)
+	_reload_bar_bg.position = Vector2(16, 84)
+	_reload_bar_bg.size = Vector2(448, 8)
 	_reload_bar_bg.color = Color(0.2, 0.2, 0.25, 0.9)
 	_reload_bar_bg.visible = false
 	w_panel.add_child(_reload_bar_bg)
@@ -231,8 +256,8 @@ func _build_hud() -> void:
 	_reload_bar_bg.add_child(_reload_bar_fill)
 
 	_grenade_label = Label.new()
-	_grenade_label.position = Vector2(16, 98)
-	_grenade_label.size = Vector2(390, 26)
+	_grenade_label.position = Vector2(16, 96)
+	_grenade_label.size = Vector2(456, 24)
 	_grenade_label.add_theme_font_size_override("font_size", 16)
 	_grenade_label.add_theme_color_override("font_color", Color(0.5, 0.95, 1.0))
 	w_panel.add_child(_grenade_label)
@@ -240,9 +265,9 @@ func _build_hud() -> void:
 	_hotbar_label = RichTextLabel.new()
 	_hotbar_label.bbcode_enabled = true
 	_hotbar_label.scroll_active = false
-	_hotbar_label.position = Vector2(16, 128)
-	_hotbar_label.size = Vector2(396, 28)
-	_hotbar_label.add_theme_font_size_override("normal_font_size", 15)
+	_hotbar_label.position = Vector2(16, 124)
+	_hotbar_label.size = Vector2(456, 52)
+	_hotbar_label.add_theme_font_size_override("normal_font_size", 14)
 	w_panel.add_child(_hotbar_label)
 
 	# 9. Bottom-Left Kill Feed
@@ -361,7 +386,7 @@ func _physics_process(delta: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
 
-	# Health bar
+	# Health bar (dirty-checked string)
 	var hp_ratio := clampf(player.health / Game.max_health, 0.0, 1.0)
 	_health_fill.anchor_right = hp_ratio
 	if hp_ratio > 0.55:
@@ -370,7 +395,10 @@ func _physics_process(delta: float) -> void:
 		_health_fill.color = Color(1.0, 0.72, 0.12, 0.95)
 	else:
 		_health_fill.color = Color(1.0, 0.16, 0.14, 0.95)
-	_health_label.text = "HP  %d / %d" % [maxi(int(ceil(player.health)), 0), int(Game.max_health)]
+	var hp_txt := "HP  %d / %d" % [maxi(int(ceil(player.health)), 0), int(Game.max_health)]
+	if hp_txt != _cached_health_text:
+		_cached_health_text = hp_txt
+		_health_label.text = hp_txt
 
 	# Dead banner
 	if player.dead:
@@ -390,8 +418,13 @@ func _physics_process(delta: float) -> void:
 	_ch_left.position = Vector2(-gap - 11.0, -1.5)
 	_ch_right.position = Vector2(gap, -1.5)
 	var c: Color = RETICULE_COLORS.get(_reticule_state, Color.WHITE)
-	for part in [_ch_dot, _ch_top, _ch_bottom, _ch_left, _ch_right]:
-		part.color = c
+	if c != _last_reticule_color:
+		_last_reticule_color = c
+		_ch_dot.color = c
+		_ch_top.color = c
+		_ch_bottom.color = c
+		_ch_left.color = c
+		_ch_right.color = c
 
 	# Hitmarker fade
 	if _hitmarker_timer > 0.0:
@@ -403,46 +436,57 @@ func _physics_process(delta: float) -> void:
 		_damage_flash_alpha = maxf(_damage_flash_alpha - delta * 1.4, 0.0)
 		_damage_flash.color.a = _damage_flash_alpha
 
-	# Weapon, Ammo & Reload display
+	# Weapon, Ammo & Reload display (dirty-checked)
 	var spec := WeaponDB.get_weapon(player.equipped_weapon)
-	_weapon_name_label.text = "[%d] %s" % [player.equipped_weapon + 1, spec["name"]]
+	var wname := "[%s] %s" % [WeaponDB.get_weapon_key_label(player.equipped_weapon), spec["name"]]
+	if wname != _cached_weapon_name:
+		_cached_weapon_name = wname
+		_weapon_name_label.text = wname
+
 	if player.is_reloading:
-		_ammo_label.text = "RELOADING..."
+		if _cached_ammo_text != "RELOADING...":
+			_cached_ammo_text = "RELOADING..."
+			_ammo_label.text = _cached_ammo_text
 		_reload_bar_bg.visible = true
 		var prog := clampf(1.0 - (player.reload_time_left / maxf(spec["reload_time"], 0.01)), 0.0, 1.0)
 		_reload_bar_fill.anchor_right = prog
 	else:
 		_reload_bar_bg.visible = false
 		var st: Dictionary = player.owned_weapons.get(player.equipped_weapon, {"mag": 0, "reserve": 0})
-		_ammo_label.text = "%d  /  %d" % [st["mag"], st["reserve"]]
+		var ammo_txt := "%d  /  %d" % [st["mag"], st["reserve"]]
+		if ammo_txt != _cached_ammo_text:
+			_cached_ammo_text = ammo_txt
+			_ammo_label.text = ammo_txt
 
-	# Grenades display
+	# Grenades display (dirty-checked)
 	var gspec := WeaponDB.get_grenade(player.active_grenade)
 	var gcount: int = player.grenades.get(player.active_grenade, 0)
-	_grenade_label.text = "[G] %s x%d   |   [Q] Switch Type" % [gspec["name"], gcount]
+	var gtxt := "[G] %s x%d   |   [Q] Switch Type" % [gspec["name"], gcount]
+	if gtxt != _cached_grenade_text:
+		_cached_grenade_text = gtxt
+		_grenade_label.text = gtxt
 
-	# Weapon hotbar 1-7
-	var hb := ""
-	for wid in range(WeaponDB.get_weapon_count()):
-		var wshort: String = WeaponDB.get_weapon(wid)["short_name"]
-		if wid == player.equipped_weapon:
-			hb += "[b][color=#ffdd44][%d:%s][/color][/b] " % [wid + 1, wshort]
-		elif player.owned_weapons.has(wid):
-			hb += "[color=#d0d8e8]%d:%s[/color] " % [wid + 1, wshort]
-		else:
-			hb += "[color=#555b66]%d:%s[/color] " % [wid + 1, wshort]
-	_hotbar_label.text = hb
-
-	# Match status
-	if Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH:
-		_match_status_label.text = "CHAOS DEATHMATCH (First to %d)  |  Your Kills: %d" % [Game.max_score, player.score]
-	else:
-		var alive := 0
-		if Game.players != null:
-			for p in Game.players.get_children():
-				if p is Player and not p.dead:
-					alive += 1
-		_match_status_label.text = "BATTLE ROYALE  |  Alive: %d  |  Your Kills: %d" % [alive, player.score]
+	# 2-row 12-weapon hotbar — only re-parses BBCode when equipped/owned weapons change!
+	var owned_mask := 0
+	for k in player.owned_weapons.keys():
+		owned_mask |= (1 << int(k))
+	var hb_key := "%d|%d" % [player.equipped_weapon, owned_mask]
+	if hb_key != _cached_hotbar_key:
+		_cached_hotbar_key = hb_key
+		var hb := ""
+		var wcount := WeaponDB.get_weapon_count()
+		for wid in range(wcount):
+			if wid == 6:
+				hb += "\n"
+			var wshort: String = WeaponDB.get_weapon(wid)["short_name"]
+			var klabel := WeaponDB.get_weapon_key_label(wid)
+			if wid == player.equipped_weapon:
+				hb += "[b][color=#ffdd44][%s:%s][/color][/b] " % [klabel, wshort]
+			elif player.owned_weapons.has(wid):
+				hb += "[color=#d0d8e8]%s:%s[/color] " % [klabel, wshort]
+			else:
+				hb += "[color=#555b66]%s:%s[/color] " % [klabel, wshort]
+		_hotbar_label.text = hb
 
 	# Kill streak banner decay
 	if _streak_timer > 0.0:
@@ -453,19 +497,55 @@ func _physics_process(delta: float) -> void:
 	if _kill_feed_timer > 0.0:
 		_kill_feed_timer -= delta
 		_kill_feed_bg.modulate.a = lerpf(_kill_feed_bg.modulate.a, 1.0, minf(delta * 8.0, 1.0))
-	else:
+	elif _kill_feed_bg.modulate.a > 0.005:
 		_kill_feed_bg.modulate.a = lerpf(_kill_feed_bg.modulate.a, 0.0, minf(delta * 4.0, 1.0))
 
-	# Exploration zone, compass heading, altitude & landmark discovery toast
-	_update_exploration_hud(delta)
+	# Discovery toast fade (smooth every frame only while active)
+	if _discovery_timer > 0.0:
+		_discovery_timer -= delta
+		if _discovery_timer <= 0.0:
+			_discovery_banner.visible = false
+			_discovery_sub_label.visible = false
+		elif _discovery_timer < 0.7:
+			var a := clampf(_discovery_timer / 0.7, 0.0, 1.0)
+			_discovery_banner.modulate.a = a
+			_discovery_sub_label.modulate.a = a
 
-	# Scoreboard (Tab or Game Over)
+	# FPS counter (2 Hz)
+	_fps_timer += delta
+	if _fps_timer >= 0.4:
+		_fps_timer = 0.0
+		if _fps_label != null:
+			_fps_label.text = "FPS: %d" % Engine.get_frames_per_second()
+
+	# Throttled 10 Hz updates: match status, terrain altitude/compass/landmarks, and scoreboard
+	_hud_slow_timer += delta
 	var is_over := Game.globalstate != null and Game.globalstate.is_game_over
-	if Input.is_action_pressed(&"cycle_selection") or is_over:
-		_populate_scoreboard(is_over)
-		_scoreboard_bg.visible = true
-	else:
+	var show_board := Input.is_action_pressed(&"cycle_selection") or is_over
+	if not show_board and _scoreboard_bg.visible:
 		_scoreboard_bg.visible = false
+
+	if _hud_slow_timer >= 0.1:
+		_hud_slow_timer = 0.0
+		var status_txt := ""
+		if Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH:
+			status_txt = "CHAOS DEATHMATCH (First to %d)  |  Your Kills: %d" % [Game.max_score, player.score]
+		else:
+			var alive := 0
+			if Game.players != null:
+				for p in Game.players.get_children():
+					if p is Player and not p.dead:
+						alive += 1
+			status_txt = "BATTLE ROYALE  |  Alive: %d  |  Your Kills: %d" % [alive, player.score]
+		if status_txt != _cached_match_status:
+			_cached_match_status = status_txt
+			_match_status_label.text = status_txt
+
+		_update_exploration_hud()
+
+		if show_board:
+			_populate_scoreboard(is_over)
+			_scoreboard_bg.visible = true
 
 func _on_hit_confirmed(shooter_id: int, target_id: int, _damage: float, is_crit: bool, killed: bool) -> void:
 	if player == null or shooter_id != player.peer_id or target_id == player.peer_id:
@@ -505,7 +585,7 @@ func _on_player_died(killed_id: int, killer_id: int, weapon_name: String) -> voi
 			_streak_timer = 2.6
 			_streak_label.visible = true
 
-func _update_exploration_hud(delta: float) -> void:
+func _update_exploration_hud() -> void:
 	if _zone_name_label == null or _zone_meta_label == null:
 		return
 
@@ -523,9 +603,10 @@ func _update_exploration_hud(delta: float) -> void:
 	var total_lms := Game.map_landmarks.size()
 	if not lm.is_empty():
 		var lm_id: String = lm["id"]
-		_zone_name_label.text = lm["name"]
-		_zone_name_label.add_theme_color_override("font_color", Color(0.45, 0.92, 1.0))
-		_current_landmark_id = lm_id
+		if _current_landmark_id != lm_id:
+			_zone_name_label.text = lm["name"]
+			_zone_name_label.add_theme_color_override("font_color", Color(0.45, 0.92, 1.0))
+			_current_landmark_id = lm_id
 		if not player.spawning and not player.dead and not _discovered_landmarks.has(lm_id):
 			_discovered_landmarks[lm_id] = true
 			var count := _discovered_landmarks.size()
@@ -541,23 +622,13 @@ func _update_exploration_hud(delta: float) -> void:
 			_discovery_banner.modulate.a = 1.0
 			_discovery_sub_label.modulate.a = 1.0
 			SoundFX.play_2d(self, "pickup", -6.0, 0.04)
-	else:
-		_current_landmark_id = ""
+	elif _current_landmark_id != "__outskirts__":
+		_current_landmark_id = "__outskirts__"
 		_zone_name_label.text = "VALLEY OUTSKIRTS"
 		_zone_name_label.add_theme_color_override("font_color", Color(0.82, 0.86, 0.92))
 
 	var alt_str := "ALT +%dm" % alt if alt >= 2 else "GROUND"
 	_zone_meta_label.text = "%s %03d°  |  %s  |  %d/%d Landmarks" % [cardinal, int(round(deg)) % 360, alt_str, _discovered_landmarks.size(), total_lms]
-
-	if _discovery_timer > 0.0:
-		_discovery_timer -= delta
-		if _discovery_timer <= 0.0:
-			_discovery_banner.visible = false
-			_discovery_sub_label.visible = false
-		elif _discovery_timer < 0.7:
-			var a := clampf(_discovery_timer / 0.7, 0.0, 1.0)
-			_discovery_banner.modulate.a = a
-			_discovery_sub_label.modulate.a = a
 
 func _populate_scoreboard(is_over: bool) -> void:
 	_scoreboard_text.clear()

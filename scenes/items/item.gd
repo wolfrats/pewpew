@@ -27,6 +27,10 @@ var og_pos: Vector3 = Vector3.ZERO
 var _respawn_timer: float = 0.0
 var _visual_root: Node3D = null
 var _bob_time: float = 0.0
+var _settled: bool = false
+
+@onready var _col_shape: CollisionShape3D = get_node_or_null("CollisionShape3D")
+@onready var _label: Label3D = get_node_or_null("Label3D")
 
 static var _shared_ring_mesh: TorusMesh = null
 static var _ring_mat_cache: Dictionary = {}
@@ -106,6 +110,7 @@ func _build_visual() -> void:
 		glow_col = WeaponDB.get_weapon(weapon_id)["accent"]
 		glow_col.a = 0.78
 	ring.material_override = _get_ring_material(glow_col)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.position = Vector3(0, 0.18, 0)
 	_visual_root.add_child(ring)
 
@@ -122,14 +127,16 @@ func _update_label() -> void:
 	$Label3D.text = "[%s] %s" % [Game.pickup_key, display_name]
 
 func _physics_process(delta: float) -> void:
-	_bob_time += delta
 	visible = not taken
-	if has_node("CollisionShape3D"):
-		$CollisionShape3D.disabled = taken
+	if _col_shape != null and _col_shape.disabled != taken:
+		_col_shape.disabled = taken
 
-	if _visual_root and not taken:
-		_visual_root.rotation.y += delta * 1.4
-		_visual_root.position.y = sin(_bob_time * 2.6) * 0.18
+	if _visual_root != null and not taken:
+		var cam := get_viewport().get_camera_3d()
+		if cam == null or cam.global_position.distance_squared_to(global_position) <= 10000.0:
+			_bob_time += delta
+			_visual_root.rotation.y += delta * 1.4
+			_visual_root.position.y = sin(_bob_time * 2.6) * 0.18
 
 	if is_multiplayer_authority():
 		if taken and Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH:
@@ -137,20 +144,23 @@ func _physics_process(delta: float) -> void:
 			if _respawn_timer >= RESPAWN_DELAY:
 				_respawn_timer = 0.0
 				taken = false
-		if not taken:
+		if not taken and not _settled:
 			if not is_on_floor():
 				velocity.y -= GRAVITY * delta
+				move_and_slide()
+				sync_pos = global_position
+				sync_rot = rotation_degrees
 			else:
 				velocity.y = 0.0
-			move_and_slide()
-			sync_pos = global_position
-			sync_rot = rotation_degrees
+				_settled = true
+				sync_pos = global_position
 	else:
-		global_position = global_position.lerp(sync_pos, 0.25)
-		rotation_degrees = rotation_degrees.lerp(sync_rot, 0.4)
+		if global_position.distance_squared_to(sync_pos) > 0.0004:
+			global_position = global_position.lerp(sync_pos, 0.25)
+			rotation_degrees = rotation_degrees.lerp(sync_rot, 0.4)
 
-	if has_node("Label3D"):
-		$Label3D.global_position = global_position + Vector3.UP * 2.1
+	if _label != null and _label.visible:
+		_label.global_position = global_position + Vector3.UP * 2.1
 
 func mark_taken() -> void:
 	taken = true
@@ -168,4 +178,5 @@ func reset() -> void:
 	global_position = og_pos
 	sync_pos = og_pos
 	taken = false
+	_settled = false
 	_respawn_timer = 0.0

@@ -30,7 +30,7 @@ margin = 0.4
 current = true
 fov = 88.0
 near = 0.15
-far = 2000.0
+far = 750.0
 
 [node name="PlayerUI" parent="." instance=ExtResource("2_xpl5f")]
 

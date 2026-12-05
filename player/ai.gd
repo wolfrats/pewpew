@@ -18,10 +18,14 @@ const BOT_WEAPON_POOL: Array[int] = [
 	WeaponDB.WeaponId.SHOTGUN,
 	WeaponDB.WeaponId.SMG,
 	WeaponDB.WeaponId.ROCKET_LAUNCHER,
-	WeaponDB.WeaponId.ROCKET_LAUNCHER,
 	WeaponDB.WeaponId.GRENADE_LAUNCHER,
 	WeaponDB.WeaponId.MINIGUN,
 	WeaponDB.WeaponId.RAILGUN,
+	WeaponDB.WeaponId.SNIPER,
+	WeaponDB.WeaponId.PLASMA_RIFLE,
+	WeaponDB.WeaponId.FLAMETHROWER,
+	WeaponDB.WeaponId.TESLA_CANNON,
+	WeaponDB.WeaponId.QUAD_ROCKET,
 ]
 
 static func pick_random_weapon_id() -> int:
@@ -39,11 +43,23 @@ func _ready() -> void:
 	Game.player_died.connect(_on_player_died)
 
 func _assign_random_weapon() -> void:
-	# Mix of chaotic guns: AR, Shotgun, SMG, Rocket Launcher, Grenade Launcher, Minigun, Railgun!
 	var wid: int = pick_random_weapon_id()
 	player.equipped_weapon = wid
 	var spec := WeaponDB.get_weapon(wid)
 	player.owned_weapons[wid] = {"mag": spec["mag_size"], "reserve": 9999}
+
+func _get_ideal_distance(wid: int) -> float:
+	match wid:
+		WeaponDB.WeaponId.FLAMETHROWER:
+			return 11.0
+		WeaponDB.WeaponId.SHOTGUN:
+			return 14.0
+		WeaponDB.WeaponId.TESLA_CANNON:
+			return 22.0
+		WeaponDB.WeaponId.SNIPER, WeaponDB.WeaponId.RAILGUN:
+			return 54.0
+		_:
+			return 32.0
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player):
@@ -55,7 +71,6 @@ func _physics_process(delta: float) -> void:
 		jump_timer = randf_range(1.4, 4.2)
 		if randf() < 0.45 and not player.spawning and not player.dead:
 			do_jump = true
-	# Hop over low barriers/crates/curbs when pushing into cover or architecture
 	if not player.spawning and not player.dead and player.is_on_wall() and player.is_on_floor():
 		do_jump = true
 
@@ -84,31 +99,31 @@ func _physics_process(delta: float) -> void:
 			target_id = 0
 			return
 
-		# Rotate smoothly toward target (yaw only — keep bot upright!)
 		var flat_dir := Vector3(to_enemy.x, 0.0, to_enemy.z)
 		if flat_dir.length_squared() > 0.01:
 			var desired_yaw := atan2(-flat_dir.x, -flat_dir.z)
 			player.rotation.y = lerp_angle(player.rotation.y, desired_yaw, minf(delta * 8.0, 1.0))
 
-		# Pitch aim toward target
 		var horiz := maxf(Vector2(to_enemy.x, to_enemy.z).length(), 0.1)
 		player.sync_pitch = clampf(atan2(to_enemy.y, horiz), deg_to_rad(-55.0), deg_to_rad(55.0))
 
-		# Dynamic combat movement: strafe + maintain weapon-appropriate distance
-		var ideal_dist := 14.0 if player.equipped_weapon == WeaponDB.WeaponId.SHOTGUN else 32.0
+		var ideal_dist := _get_ideal_distance(player.equipped_weapon)
 		var forward_push := 0.0
 		if dist > ideal_dist + 8.0:
-			forward_push = -1.0 # Move forward (-Z)
+			forward_push = -1.0
 		elif dist < ideal_dist - 6.0:
-			forward_push = 0.85 # Backpedal
+			forward_push = 0.85
 		input_dir = Vector2(strafe_sign * 0.85, forward_push).normalized()
 
-		if dist <= FIRE_RANGE and _has_line_of_sight(enemy):
-			if grenade_timer <= 0.0 and dist > 10.0 and dist < 55.0:
+		# Only perform physics LOS raycast when the bot is actually ready to shoot or throw!
+		var max_fire_dist := 34.0 if player.equipped_weapon == WeaponDB.WeaponId.FLAMETHROWER else FIRE_RANGE
+		var wants_fire := dist <= max_fire_dist and fire_timer <= 0.0 and burst_pause <= 0.0
+		var wants_grenade := grenade_timer <= 0.0 and dist > 10.0 and dist < 55.0
+		if (wants_fire or wants_grenade) and _has_line_of_sight(enemy):
+			if wants_grenade:
 				_throw_bot_grenade(enemy)
 				grenade_timer = randf_range(5.5, 11.0)
-
-			if fire_timer <= 0.0 and burst_pause <= 0.0:
+			if wants_fire:
 				_fire_bot_weapon(enemy)
 
 func _has_line_of_sight(enemy: Player) -> bool:
@@ -130,7 +145,6 @@ func _fire_bot_weapon(enemy: Player) -> void:
 	var aim_pos := enemy.global_position + Vector3(randf_range(-0.9, 0.9), randf_range(0.1, 0.9), randf_range(-0.9, 0.9))
 	var base_dir := (aim_pos - muzzle).normalized()
 
-	# Bots shoot in lively bursts so combat feels energetic and fair
 	var bot_rate: float = maxf(spec["fire_rate"] * 1.45, 0.11)
 	fire_timer = bot_rate
 	if spec["auto"] and spec["fire_rate"] < 0.2:
@@ -142,22 +156,40 @@ func _fire_bot_weapon(enemy: Player) -> void:
 	player.apply_weapon_kick(0.12)
 	var proj_type: int = spec["projectile"]
 
-	if proj_type == WeaponDB.ProjectileType.ROCKET or proj_type == WeaponDB.ProjectileType.GRENADE_SHELL:
-		var kind := ShooterProjectile.Kind.ROCKET if proj_type == WeaponDB.ProjectileType.ROCKET else ShooterProjectile.Kind.GRENADE_SHELL
-		var shot_dir := (base_dir + Vector3(randf_range(-0.04, 0.04), randf_range(-0.02, 0.06), randf_range(-0.04, 0.04))).normalized()
-		if kind == ShooterProjectile.Kind.GRENADE_SHELL:
-			shot_dir = (shot_dir + Vector3.UP * 0.22).normalized()
-		Game.spawn_projectile_rpc.rpc(
-			player.peer_id,
-			kind,
-			muzzle + shot_dir * 0.7,
-			shot_dir,
-			spec["projectile_speed"] * 0.85,
-			spec["damage"] * 0.55,
-			spec["blast_radius"],
-			spec["knockback"],
-			spec["name"]
-		)
+	if proj_type in [
+		WeaponDB.ProjectileType.ROCKET,
+		WeaponDB.ProjectileType.GRENADE_SHELL,
+		WeaponDB.ProjectileType.PLASMA_BOLT,
+		WeaponDB.ProjectileType.FLAME,
+		WeaponDB.ProjectileType.MICRO_ROCKET,
+	]:
+		var kind := ShooterProjectile.Kind.ROCKET
+		if proj_type == WeaponDB.ProjectileType.GRENADE_SHELL:
+			kind = ShooterProjectile.Kind.GRENADE_SHELL
+		elif proj_type == WeaponDB.ProjectileType.PLASMA_BOLT:
+			kind = ShooterProjectile.Kind.PLASMA_BOLT
+		elif proj_type == WeaponDB.ProjectileType.FLAME:
+			kind = ShooterProjectile.Kind.FLAME
+		elif proj_type == WeaponDB.ProjectileType.MICRO_ROCKET:
+			kind = ShooterProjectile.Kind.MICRO_ROCKET
+
+		var pellets: int = spec.get("pellets", 1)
+		var spread: float = maxf(spec["spread"] * 1.35, 0.03)
+		for _p in range(pellets):
+			var shot_dir := (base_dir + Vector3(randf_range(-spread, spread), randf_range(-spread * 0.7, spread), randf_range(-spread, spread))).normalized()
+			if kind == ShooterProjectile.Kind.GRENADE_SHELL:
+				shot_dir = (shot_dir + Vector3.UP * 0.22).normalized()
+			Game.spawn_projectile_rpc.rpc(
+				player.peer_id,
+				kind,
+				muzzle + shot_dir * 0.7,
+				shot_dir,
+				spec["projectile_speed"] * 0.88,
+				spec["damage"] * 0.55,
+				spec["blast_radius"],
+				spec["knockback"],
+				spec["name"]
+			)
 	else:
 		var pellets: int = spec["pellets"]
 		var spread: float = maxf(spec["spread"] * 1.65, 0.045)
@@ -182,13 +214,18 @@ func _fire_bot_weapon(enemy: Player) -> void:
 					col.take_damage(spec["damage"], player.peer_id)
 				if proj_type == WeaponDB.ProjectileType.RAIL_BEAM:
 					Game.apply_explosion_damage(hp, spec["blast_radius"], spec["damage"] * 0.45, spec["knockback"], player.peer_id, spec["name"])
+				elif proj_type == WeaponDB.ProjectileType.LIGHTNING_ARC and (col is Player or col is ExplosiveBarrel):
+					var chain_pts := Game.apply_chain_lightning(hp, col, player.peer_id, spec["damage"] * 0.38, spec.get("chain_count", 2), spec.get("chain_radius", 18.0), spec["knockback"] * 0.6, spec["name"])
+					for cp in chain_pts:
+						hit_points.append(cp)
+						hit_normals.append(Vector3.UP)
 			else:
-				hit_points.append(muzzle + shot_dir * 120.0)
+				hit_points.append(muzzle + shot_dir * minf(spec["range"], 120.0))
 				hit_normals.append(-shot_dir)
 		Game.broadcast_shot.rpc(player.peer_id, wid, muzzle, hit_points, hit_normals)
 
 func _throw_bot_grenade(enemy: Player) -> void:
-	var gid: int = [WeaponDB.GrenadeId.FRAG, WeaponDB.GrenadeId.CLUSTER, WeaponDB.GrenadeId.STICKY].pick_random()
+	var gid: int = [WeaponDB.GrenadeId.FRAG, WeaponDB.GrenadeId.CLUSTER, WeaponDB.GrenadeId.STICKY, WeaponDB.GrenadeId.IMPULSE].pick_random()
 	var gspec := WeaponDB.get_grenade(gid)
 	var origin := player.global_position + Vector3.UP * 1.1
 	var to_enemy := (enemy.global_position - origin).normalized()
@@ -198,6 +235,8 @@ func _throw_bot_grenade(enemy: Player) -> void:
 		kind = ShooterProjectile.Kind.CLUSTER
 	elif gid == WeaponDB.GrenadeId.STICKY:
 		kind = ShooterProjectile.Kind.STICKY
+	elif gid == WeaponDB.GrenadeId.IMPULSE:
+		kind = ShooterProjectile.Kind.IMPULSE
 
 	Game.spawn_projectile_rpc.rpc(
 		player.peer_id,
@@ -218,9 +257,8 @@ func _on_timer_timeout() -> void:
 	if randf() < 0.45:
 		strafe_sign = -strafe_sign
 
-	# If strayed outside the town warzone, pull back toward center so action stays dense!
 	var offset_from_arena := Vector2(player.global_position.x - Game.ARENA_CENTER.x, player.global_position.z - Game.ARENA_CENTER.z)
-	if offset_from_arena.length() > Game.ARENA_RADIUS * 1.25:
+	if offset_from_arena.length_squared() > (Game.ARENA_RADIUS * 1.25) * (Game.ARENA_RADIUS * 1.25):
 		var back := (Game.ARENA_CENTER - player.global_position).normalized()
 		var desired_yaw := atan2(-back.x, -back.z)
 		player.rotation.y = desired_yaw
@@ -228,33 +266,30 @@ func _on_timer_timeout() -> void:
 		target_id = 0
 		return
 
-	# Acquire nearest active opponent (both players AND other bots for total chaos!)
 	if target_id == 0 or randf() < 0.25:
 		var best: Player = null
-		var best_dist := DETECT_RANGE
+		var best_dist_sq := DETECT_RANGE * DETECT_RANGE
 		for node in Game.players.get_children():
 			if not (node is Player):
 				continue
 			var cand: Player = node
 			if cand == player or cand.dead or cand.spawning:
 				continue
-			var d := player.global_position.distance_to(cand.global_position)
-			if d < best_dist:
-				best_dist = d
+			var d_sq := player.global_position.distance_squared_to(cand.global_position)
+			if d_sq < best_dist_sq:
+				best_dist_sq = d_sq
 				best = cand
 		if best != null:
 			target_id = best.peer_id
 		elif not Game.map_ai_waypoints.is_empty() and randf() < 0.65:
-			# Patrol toward a landmark / vertical POI so action flows across towers & outposts
 			var wp: Vector3 = Game.map_ai_waypoints.pick_random()
 			var to_wp := Vector3(wp.x - player.global_position.x, 0.0, wp.z - player.global_position.z)
-			if to_wp.length() > 8.0:
+			if to_wp.length_squared() > 64.0:
 				player.rotation.y = atan2(-to_wp.x, -to_wp.z)
 			else:
 				player.rotation.y += randf_range(-1.4, 1.4)
 			input_dir = Vector2(randf_range(-0.25, 0.25), -1.0).normalized()
 		else:
-			# Roam randomly around the arena
 			player.rotation.y += randf_range(-1.4, 1.4)
 			input_dir = Vector2(randf_range(-0.4, 0.4), -1.0).normalized()
 
@@ -267,7 +302,6 @@ func hurt(from_id: int = 0) -> void:
 func _on_player_died(dead_id: int, killer_id: int, _weapon_name: String) -> void:
 	if dead_id == player.peer_id:
 		target_id = 0
-		# Roll a fresh chaotic weapon on respawn!
 		_assign_random_weapon()
 	elif dead_id == target_id:
 		target_id = 0

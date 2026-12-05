@@ -75,6 +75,7 @@ var map_landmarks: Array[Dictionary] = []
 var map_ai_waypoints: Array[Vector3] = []
 var _expansion_pickups: Array[Dictionary] = []
 var _expansion_barrels: Array[Vector3] = []
+var _last_salvo_sfx_ms: Dictionary = {}
 
 func _ready() -> void:
 	set_process(false)
@@ -309,6 +310,11 @@ func _ensure_input_actions() -> void:
 		&"weapon_5": [KEY_5],
 		&"weapon_6": [KEY_6],
 		&"weapon_7": [KEY_7],
+		&"weapon_8": [KEY_8],
+		&"weapon_9": [KEY_9],
+		&"weapon_10": [KEY_0],
+		&"weapon_11": [KEY_MINUS],
+		&"weapon_12": [KEY_EQUAL],
 	}
 	for action_name in key_bindings:
 		if not InputMap.has_action(action_name):
@@ -456,6 +462,11 @@ func _populate_chaotic_arena() -> void:
 		{"type": "weapon", "wid": WeaponDB.WeaponId.SMG, "pos": Vector3(312, 0, -162)},
 		{"type": "weapon", "wid": WeaponDB.WeaponId.ROCKET_LAUNCHER, "pos": Vector3(252, 0, -176)},
 		{"type": "weapon", "wid": WeaponDB.WeaponId.GRENADE_LAUNCHER, "pos": Vector3(308, 0, -104)},
+		{"type": "weapon", "wid": WeaponDB.WeaponId.SNIPER, "pos": Vector3(236, 0, -138)},
+		{"type": "weapon", "wid": WeaponDB.WeaponId.PLASMA_RIFLE, "pos": Vector3(320, 0, -144)},
+		{"type": "weapon", "wid": WeaponDB.WeaponId.FLAMETHROWER, "pos": Vector3(270, 0, -110)},
+		{"type": "weapon", "wid": WeaponDB.WeaponId.TESLA_CANNON, "pos": Vector3(286, 0, -178)},
+		{"type": "weapon", "wid": WeaponDB.WeaponId.QUAD_ROCKET, "pos": Vector3(242, 0, -162)},
 		{"type": "health", "wid": 0, "pos": Vector3(244, 0, -148)},
 		{"type": "health", "wid": 0, "pos": Vector3(310, 0, -138)},
 		{"type": "health", "wid": 0, "pos": Vector3(276, 0, -184)},
@@ -588,11 +599,26 @@ func broadcast_shot(shooter_id: int, weapon_id: int, muzzle_pos: Vector3, hit_po
 	if map == null:
 		return
 	var spec := WeaponDB.get_weapon(weapon_id)
-	var is_rail: bool = spec["projectile"] == WeaponDB.ProjectileType.RAIL_BEAM
-	var flash_scale := 1.8 if is_rail else (1.5 if weapon_id == WeaponDB.WeaponId.SHOTGUN else 1.0)
+	var proj_type: int = spec["projectile"]
+	var is_rail := proj_type == WeaponDB.ProjectileType.RAIL_BEAM
+	var is_lightning := proj_type == WeaponDB.ProjectileType.LIGHTNING_ARC
+	var flash_scale := 1.8 if is_rail else (1.5 if weapon_id == WeaponDB.WeaponId.SHOTGUN or weapon_id == WeaponDB.WeaponId.SNIPER else 1.0)
 	ShooterVFX.spawn_muzzle_flash(map, muzzle_pos, spec["tracer_color"], flash_scale)
 	SoundFX.play_3d(map, spec["sound"], muzzle_pos, -1.0 if shooter_id == multiplayer.get_unique_id() else -4.0, 0.09, 180.0)
 
+	if is_lightning:
+		var prev_pos := muzzle_pos
+		for i in range(hit_points.size()):
+			var hp: Vector3 = hit_points[i]
+			var hn: Vector3 = hit_normals[i] if i < hit_normals.size() else Vector3.UP
+			ShooterVFX.spawn_lightning_arc(map, prev_pos, hp, spec["tracer_color"], 6 if i == 0 else 4, 0.16)
+			ShooterVFX.spawn_impact_sparks(map, hp, hn, spec["tracer_color"], 4)
+			prev_pos = hp
+		return
+
+	var tracer_rad: float = spec.get("tracer_radius", 0.028)
+	var tracer_dur: float = spec.get("tracer_duration", 0.075)
+	var spark_cnt := 2 if hit_points.size() > 3 else 4
 	for i in range(hit_points.size()):
 		var hp: Vector3 = hit_points[i]
 		var hn: Vector3 = hit_normals[i] if i < hit_normals.size() else Vector3.UP
@@ -600,8 +626,58 @@ func broadcast_shot(shooter_id: int, weapon_id: int, muzzle_pos: Vector3, hit_po
 			ShooterVFX.spawn_tracer(map, muzzle_pos, hp, spec["tracer_color"], 0.11, 0.32)
 			ShooterVFX.spawn_explosion(map, hp, spec["blast_radius"], spec["accent"])
 		else:
-			ShooterVFX.spawn_tracer(map, muzzle_pos, hp, spec["tracer_color"], 0.028, 0.075)
-			ShooterVFX.spawn_impact_sparks(map, hp, hn, spec["tracer_color"], 4)
+			ShooterVFX.spawn_tracer(map, muzzle_pos, hp, spec["tracer_color"], tracer_rad, tracer_dur)
+			ShooterVFX.spawn_impact_sparks(map, hp, hn, spec["tracer_color"], spark_cnt)
+
+func apply_chain_lightning(origin_pos: Vector3, primary_target: Node, shooter_id: int, chain_damage: float, max_chains: int, chain_radius: float, knockback: float, weapon_label: String) -> Array[Vector3]:
+	var chain_points: Array[Vector3] = []
+	var hit_nodes: Array = [primary_target]
+	var cur_pos := origin_pos
+	var radius_sq := chain_radius * chain_radius
+
+	for _step in range(max_chains):
+		var best_node: Node3D = null
+		var best_pos := Vector3.ZERO
+		var best_d2 := radius_sq
+
+		if players != null:
+			for node in players.get_children():
+				if not (node is Player):
+					continue
+				var p: Player = node
+				if p.dead or p.spawning or p.peer_id == shooter_id or hit_nodes.has(p):
+					continue
+				var center := p.global_position + Vector3.UP * 0.5
+				var d2 := cur_pos.distance_squared_to(center)
+				if d2 < best_d2:
+					best_d2 = d2
+					best_node = p
+					best_pos = center
+
+		for barrel in get_tree().get_nodes_in_group("explosive_barrels"):
+			if barrel is ExplosiveBarrel and not barrel.exploded and not hit_nodes.has(barrel):
+				var bpos: Vector3 = barrel.global_position + Vector3.UP * 0.8
+				var d2 := cur_pos.distance_squared_to(bpos)
+				if d2 < best_d2:
+					best_d2 = d2
+					best_node = barrel
+					best_pos = bpos
+
+		if best_node == null:
+			break
+
+		hit_nodes.append(best_node)
+		chain_points.append(best_pos)
+		if best_node is Player:
+			var target_p: Player = best_node
+			target_p.hurt(chain_damage, shooter_id, weapon_label, false)
+			var kb_dir := (best_pos - cur_pos).normalized()
+			apply_knockback_rpc.rpc(target_p.peer_id, (kb_dir + Vector3.UP * 0.2).normalized() * knockback)
+		elif best_node is ExplosiveBarrel:
+			(best_node as ExplosiveBarrel).take_damage(chain_damage, shooter_id)
+		cur_pos = best_pos
+
+	return chain_points
 
 @rpc("call_local", "any_peer", "reliable")
 func spawn_projectile_rpc(shooter_id: int, kind: int, start_pos: Vector3, dir: Vector3, speed: float, damage: float, radius: float, knockback: float, weapon_label: String) -> void:
@@ -615,11 +691,24 @@ func spawn_projectile_rpc(shooter_id: int, kind: int, start_pos: Vector3, dir: V
 	if kind == ShooterProjectile.Kind.ROCKET:
 		SoundFX.play_3d(map, "rocket", start_pos, -1.0, 0.08, 170.0)
 		ShooterVFX.spawn_muzzle_flash(map, start_pos, Color(1.0, 0.5, 0.1), 1.8)
+	elif kind == ShooterProjectile.Kind.MICRO_ROCKET:
+		var now_ms := Time.get_ticks_msec()
+		var last_ms: int = int(_last_salvo_sfx_ms.get(shooter_id, 0))
+		if now_ms - last_ms > 90:
+			_last_salvo_sfx_ms[shooter_id] = now_ms
+			SoundFX.play_3d(map, "salvo", start_pos, -1.0, 0.07, 175.0)
+			ShooterVFX.spawn_muzzle_flash(map, start_pos, Color(1.0, 0.55, 0.15), 1.5)
 	elif kind == ShooterProjectile.Kind.GRENADE_SHELL:
 		SoundFX.play_3d(map, "thump", start_pos, -1.0, 0.08, 150.0)
 		ShooterVFX.spawn_muzzle_flash(map, start_pos, Color(1.0, 0.85, 0.2), 1.3)
+	elif kind == ShooterProjectile.Kind.PLASMA_BOLT:
+		SoundFX.play_3d(map, "plasma", start_pos, -2.5, 0.08, 140.0)
+		ShooterVFX.spawn_muzzle_flash(map, start_pos, Color(0.45, 0.85, 1.0), 1.1)
+	elif kind == ShooterProjectile.Kind.FLAME:
+		SoundFX.play_3d(map, "flame", start_pos, -6.0, 0.14, 70.0)
+		ShooterVFX.spawn_muzzle_flash(map, start_pos, Color(1.0, 0.5, 0.08), 0.9)
 
-func apply_explosion_damage(pos: Vector3, radius: float, max_damage: float, max_knockback: float, shooter_id: int, weapon_label: String) -> void:
+func apply_explosion_damage(pos: Vector3, radius: float, max_damage: float, max_knockback: float, shooter_id: int, weapon_label: String, self_damage_mult: float = 0.35) -> void:
 	if players != null:
 		for node in players.get_children():
 			if not (node is Player):
@@ -633,19 +722,19 @@ func apply_explosion_damage(pos: Vector3, radius: float, max_damage: float, max_
 				continue
 			var falloff := clampf(1.0 - (dist / radius) * 0.78, 0.2, 1.0)
 			var dmg := max_damage * falloff
-			# Self-damage is reduced so rocket-jumping is chaotic & fun!
+			# Self-damage is reduced (or 0 for Impulse Grenades) so rocket/impulse-jumping is chaotic & fun!
 			if p.peer_id == shooter_id:
-				dmg *= 0.35
+				dmg *= self_damage_mult
 			var push_dir := (center - pos)
 			if push_dir.length() < 0.25:
 				push_dir = Vector3.UP
 			else:
 				push_dir = push_dir.normalized()
-			# Add upward lift so blasts send people flying!
 			push_dir = (push_dir + Vector3.UP * 0.65).normalized()
 			var impulse := push_dir * (max_knockback * falloff)
 			apply_knockback_rpc.rpc(p.peer_id, impulse)
-			hurt_player.rpc(p.peer_id, dmg, shooter_id, weapon_label, falloff > 0.88)
+			if dmg > 0.1:
+				hurt_player.rpc(p.peer_id, dmg, shooter_id, weapon_label, falloff > 0.88)
 
 	# Trigger nearby explosive barrels for chain reactions!
 	for barrel in get_tree().get_nodes_in_group("explosive_barrels"):

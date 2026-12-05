@@ -68,6 +68,10 @@ environment = SubResource("Environment_evxj3")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 transform = Transform3D(-0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, 0.75, -0.433013, 0, 6, 0)
 shadow_enabled = true
+directional_shadow_mode = 1
+directional_shadow_split_1 = 0.22
+directional_shadow_fade_start = 0.8
+directional_shadow_max_distance = 160.0
 script = ExtResource("1_e3fs7")
 
 [node name="Camera3D" type="Camera3D" parent="."]
@@ -189,6 +193,8 @@ item_id = 15
 item_name = "guitar"
 
 [node name="SimpleGrassTextured" type="MultiMeshInstance3D" parent="."]
+cast_shadow = 0
+visibility_range_end = 130.0
 multimesh = SubResource("MultiMesh_wakdj")
 script = ExtResource("4_ofbk3")
 texture_albedo = ExtResource("5_81fb1")
