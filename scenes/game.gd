@@ -14,12 +14,15 @@ const PLAYER_CONTROLLER_SCENE_PATH: String = "res://player/player_controller.tsc
 const AI_SCENE_PATH: String = "res://player/ai.tscn"
 const FastTerrainCollisionScript := preload("res://scenes/fast_terrain_collision.gd")
 const MapExpansionBuilderScript := preload("res://scenes/map_features/map_expansion_builder.gd")
+const NeonSkyportBuilderScript := preload("res://scenes/maps/neon_skyport_builder.gd")
+const MagmaFoundryBuilderScript := preload("res://scenes/maps/magma_foundry_builder.gd")
+const SunspireCanyonBuilderScript := preload("res://scenes/maps/sunspire_canyon_builder.gd")
 const max_health: float = 100.0
 const max_score: int = 15
 const game_timer: float = 20.0
 const max_players: int = 30
 
-# Central warzone around the expanded vertical town & exploration outposts
+# Default arena bounds (updated dynamically per active map from MapDB)
 const ARENA_CENTER := Vector3(280.0, 0.0, -140.0)
 const ARENA_RADIUS: float = 155.0
 
@@ -54,6 +57,13 @@ var is_dedicated_server: bool = false
 var is_offline_solo: bool = false
 
 var active_game_type: GAME_TYPES = GAME_TYPES.DEATH_MATCH
+var selected_map_id: String = MapDB.MAP_ORDER[0]
+var active_map_id: String = ""
+var arena_center: Vector3 = ARENA_CENTER
+var arena_radius: float = ARENA_RADIUS
+var active_outskirts_name: String = "VALLEY OUTSKIRTS"
+var active_void_y: float = -80.0
+var active_spawn_drop_height: float = 78.0
 
 # Background preloading & map warmup state
 var _warmup_stage: _WarmupStage = _WarmupStage.IDLE
@@ -65,14 +75,18 @@ var _player_scene: PackedScene = null
 var _ai_scene: PackedScene = null
 var _preloaded_regions: Array = []
 var _warm_map: Node = null
+var _active_procedural_map: Node = null
 var _legacy_items_template: Node = null
 var _terrain_collision: StaticBody3D = null
 var _static_map_children: Array[Node] = []
 var _warmup_frames_left: int = 0
+var _citadel_expansion_cache: Dictionary = {}
 
-# Procedural verticality & exploration expansion data
+# Procedural verticality & exploration expansion data (active map)
 var map_landmarks: Array[Dictionary] = []
 var map_ai_waypoints: Array[Vector3] = []
+var map_spawn_points: Array[Vector3] = []
+var _ground_height_fn: Callable = Callable()
 var _expansion_pickups: Array[Dictionary] = []
 var _expansion_barrels: Array[Vector3] = []
 var _last_salvo_sfx_ms: Dictionary = {}
@@ -103,9 +117,23 @@ func _exit_tree() -> void:
 	if _legacy_items_template != null and is_instance_valid(_legacy_items_template) and not _legacy_items_template.is_inside_tree():
 		_legacy_items_template.free()
 		_legacy_items_template = null
+	if _warm_map != null and is_instance_valid(_warm_map) and not _warm_map.is_inside_tree():
+		_warm_map.free()
+		_warm_map = null
 
-func is_map_ready() -> bool:
+func is_map_ready(map_id: String = "") -> bool:
+	var target_id := map_id if map_id != "" else selected_map_id
+	var info := MapDB.get_map(target_id)
+	if not info["is_scene_map"]:
+		return true
 	return _warmup_stage == _WarmupStage.READY and _warm_map != null and is_instance_valid(_warm_map)
+
+func select_map(map_id: String) -> void:
+	if MapDB.is_valid_map(map_id):
+		selected_map_id = map_id
+
+func get_active_map_info() -> Dictionary:
+	return MapDB.get_map(active_map_id if active_map_id != "" else selected_map_id)
 
 func _begin_background_preload() -> void:
 	if _warmup_stage != _WarmupStage.IDLE:
@@ -163,9 +191,12 @@ func _process(_delta: float) -> void:
 			if _warmup_frames_left > 0:
 				_warmup_frames_left -= 1
 				return
-			# Keep map warm in memory, but pause & hide 3D rendering while idling on the menu.
+			# Keep Citadel Valley warm in memory, detached while idling on the menu so
+			# switching to any other map has zero WorldEnvironment/physics conflicts.
 			if map == null and _warm_map != null and is_instance_valid(_warm_map):
 				_set_map_active(_warm_map, false)
+				if _warm_map.get_parent() == main:
+					main.remove_child(_warm_map)
 			_warmup_stage = _WarmupStage.READY
 			set_process(false)
 		_:
@@ -238,6 +269,12 @@ func _build_warm_map_base() -> void:
 
 	# Build deterministic vertical POIs, skybridges, tunnels, rooftop access & jump pads!
 	var expansion: Dictionary = MapExpansionBuilderScript.build(_warm_map, terrain)
+	_citadel_expansion_cache = {
+		"landmarks": expansion["landmarks"],
+		"ai_waypoints": expansion["ai_waypoints"],
+		"pickups": expansion["pickups"],
+		"barrels": expansion["barrels"],
+	}
 	map_landmarks = expansion["landmarks"]
 	map_ai_waypoints = expansion["ai_waypoints"]
 	_expansion_pickups = expansion["pickups"]
@@ -345,15 +382,69 @@ func _ensure_input_actions() -> void:
 		mmb.button_index = MOUSE_BUTTON_MIDDLE
 		InputMap.action_add_event(&"throw_grenade", mmb)
 
-func start_solo(mode: GAME_TYPES, p_name: String) -> void:
+func start_solo(mode: GAME_TYPES, p_name: String, map_id: String = "") -> void:
 	is_offline_solo = true
 	is_dedicated_server = false
 	active_game_type = mode
+	if map_id != "" and MapDB.is_valid_map(map_id):
+		selected_map_id = map_id
 	player_name = p_name if p_name.strip_edges() != "" else "ChaosPlayer"
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	load_map()
 
+func switch_map(map_id: String) -> void:
+	if not MapDB.is_valid_map(map_id):
+		return
+	selected_map_id = map_id
+	load_map()
+
+func return_to_menu() -> void:
+	if players != null:
+		for p in players.get_children():
+			p.free()
+
+	_deactivate_current_map()
+	map = null
+	active_map_id = ""
+	if globalstate != null:
+		globalstate.is_game_over = false
+
+	multiplayer.multiplayer_peer = null
+	is_offline_solo = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+	if menu == null or not is_instance_valid(menu):
+		menu = preload("res://scenes/menu.tscn").instantiate()
+		main.add_child(menu)
+
+func _deactivate_current_map() -> void:
+	if _active_procedural_map != null and is_instance_valid(_active_procedural_map):
+		if _active_procedural_map.get_parent() != null:
+			_active_procedural_map.get_parent().remove_child(_active_procedural_map)
+		_active_procedural_map.free()
+		_active_procedural_map = null
+	if _warm_map != null and is_instance_valid(_warm_map):
+		_reset_warm_map_dynamic_nodes()
+		_set_map_active(_warm_map, false)
+		if _warm_map.get_parent() == main:
+			main.remove_child(_warm_map)
+
+func _apply_map_metadata(map_id: String) -> Dictionary:
+	var info := MapDB.get_map(map_id)
+	active_map_id = info["id"]
+	selected_map_id = active_map_id
+	arena_center = info["arena_center"]
+	arena_radius = info["arena_radius"]
+	active_outskirts_name = info["outskirts_name"]
+	active_void_y = info["void_y"]
+	active_spawn_drop_height = info["spawn_drop_height"]
+	if globalstate != null and (multiplayer.is_server() or is_offline_solo):
+		globalstate.map_id = active_map_id
+	return info
+
 func get_terrain_height(xz_pos: Vector3) -> float:
+	if _ground_height_fn.is_valid():
+		return float(_ground_height_fn.call(xz_pos))
 	var target_map := map if map != null else _warm_map
 	if target_map != null and target_map.has_node("Terrain3D"):
 		var terrain := target_map.get_node("Terrain3D")
@@ -377,15 +468,35 @@ func get_landmark_at(pos: Vector3) -> Dictionary:
 			best = lm
 	return best
 
-func get_random_arena_spawn(drop_height: float = 78.0) -> Vector3:
+func get_random_arena_spawn(drop_height: float = -1.0) -> Vector3:
+	var dh := drop_height if drop_height >= 0.0 else active_spawn_drop_height
+	if not map_spawn_points.is_empty():
+		var sp: Vector3 = map_spawn_points.pick_random()
+		var jx := randf_range(-5.5, 5.5)
+		var jz := randf_range(-5.5, 5.5)
+		return Vector3(sp.x + jx, sp.y + dh, sp.z + jz)
 	var angle := randf() * TAU
-	var dist := randf_range(16.0, ARENA_RADIUS * 0.88)
-	var pos := ARENA_CENTER + Vector3(cos(angle) * dist, 0.0, sin(angle) * dist)
+	var dist := randf_range(16.0, arena_radius * 0.88)
+	var pos := arena_center + Vector3(cos(angle) * dist, 0.0, sin(angle) * dist)
 	var ground_y := get_terrain_height(pos)
-	return Vector3(pos.x, ground_y + drop_height, pos.z)
+	return Vector3(pos.x, ground_y + dh, pos.z)
+
+func _build_procedural_map(map_id: String) -> Dictionary:
+	match map_id:
+		"neon_skyport":
+			return NeonSkyportBuilderScript.build()
+		"magma_foundry":
+			return MagmaFoundryBuilderScript.build()
+		"sunspire_canyon":
+			return SunspireCanyonBuilderScript.build()
+		_:
+			return NeonSkyportBuilderScript.build()
 
 func load_map() -> void:
 	if players != null and (multiplayer.is_server() or is_offline_solo):
+		for p in players.get_children():
+			p.free()
+	elif players != null:
 		for p in players.get_children():
 			p.free()
 
@@ -393,24 +504,56 @@ func load_map() -> void:
 		menu.queue_free()
 		menu = null
 
+	# Sync server's map_id on remote online clients if available
+	if not is_offline_solo and not multiplayer.is_server() and globalstate != null and MapDB.is_valid_map(globalstate.map_id):
+		selected_map_id = globalstate.map_id
+
 	fresh_load = true
 	curr_item_id = 100
 	br_kill_count = 0
+	_deactivate_current_map()
 
-	# Reuse pre-warmed map (or finish any remaining warmup synchronously on cold start).
-	if _warm_map == null or not is_instance_valid(_warm_map):
-		_warmup_stage = _WarmupStage.IDLE
-	_ensure_warm_map_ready()
-	_reset_warm_map_dynamic_nodes()
+	var info := _apply_map_metadata(selected_map_id)
+	if info["is_scene_map"]:
+		# Citadel Valley: reuse pre-warmed Terrain3D scene map!
+		if _warm_map == null or not is_instance_valid(_warm_map):
+			_warmup_stage = _WarmupStage.IDLE
+		_ensure_warm_map_ready()
+		_reset_warm_map_dynamic_nodes()
 
-	map = _warm_map
-	_set_map_active(map, true)
+		if _warm_map.get_parent() == null:
+			main.add_child(_warm_map)
+			main.move_child(_warm_map, 0)
+		map = _warm_map
+		_set_map_active(map, true)
 
-	# Re-attach a fresh copy of the map's static Items after multiplayer_peer is ready.
-	if _legacy_items_template != null and is_instance_valid(_legacy_items_template):
-		var fresh_items := _legacy_items_template.duplicate()
-		fresh_items.name = "Items"
-		map.add_child(fresh_items)
+		_ground_height_fn = Callable()
+		map_spawn_points = []
+		if not _citadel_expansion_cache.is_empty():
+			map_landmarks = _citadel_expansion_cache["landmarks"]
+			map_ai_waypoints = _citadel_expansion_cache["ai_waypoints"]
+			_expansion_pickups = _citadel_expansion_cache["pickups"]
+			_expansion_barrels = _citadel_expansion_cache["barrels"]
+
+		# Re-attach a fresh copy of the map's static Items after multiplayer_peer is ready.
+		if _legacy_items_template != null and is_instance_valid(_legacy_items_template):
+			var fresh_items := _legacy_items_template.duplicate()
+			fresh_items.name = "Items"
+			map.add_child(fresh_items)
+	else:
+		# Pause background Citadel Valley warmup while playing a procedural map
+		set_process(false)
+		var built: Dictionary = _build_procedural_map(active_map_id)
+		_active_procedural_map = built["root"]
+		main.add_child(_active_procedural_map)
+		main.move_child(_active_procedural_map, 0)
+		map = _active_procedural_map
+		map_landmarks = built["landmarks"]
+		map_ai_waypoints = built["ai_waypoints"]
+		_expansion_pickups = built["pickups"]
+		_expansion_barrels = built["barrels"]
+		map_spawn_points = built["spawn_points"]
+		_ground_height_fn = built["ground_height_fn"]
 
 	_populate_chaotic_arena()
 
@@ -456,30 +599,32 @@ func _populate_chaotic_arena() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261204 # Deterministic across server & clients!
 
-	# Ground-level plaza pickups around open courtyards (elevated/POI pickups come from MapExpansionBuilder!)
-	var ground_pickups: Array = [
-		{"type": "weapon", "wid": WeaponDB.WeaponId.SHOTGUN, "pos": Vector3(246, 0, -112)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.SMG, "pos": Vector3(312, 0, -162)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.ROCKET_LAUNCHER, "pos": Vector3(252, 0, -176)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.GRENADE_LAUNCHER, "pos": Vector3(308, 0, -104)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.SNIPER, "pos": Vector3(236, 0, -138)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.PLASMA_RIFLE, "pos": Vector3(320, 0, -144)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.FLAMETHROWER, "pos": Vector3(270, 0, -110)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.TESLA_CANNON, "pos": Vector3(286, 0, -178)},
-		{"type": "weapon", "wid": WeaponDB.WeaponId.QUAD_ROCKET, "pos": Vector3(242, 0, -162)},
-		{"type": "health", "wid": 0, "pos": Vector3(244, 0, -148)},
-		{"type": "health", "wid": 0, "pos": Vector3(310, 0, -138)},
-		{"type": "health", "wid": 0, "pos": Vector3(276, 0, -184)},
-		{"type": "ammo", "wid": 0, "pos": Vector3(260, 0, -104)},
-		{"type": "ammo", "wid": 0, "pos": Vector3(296, 0, -176)},
-		{"type": "ammo", "wid": 0, "pos": Vector3(178, 0, -158)},
-		{"type": "ammo", "wid": 0, "pos": Vector3(382, 0, -144)},
-	]
+	var info := MapDB.get_map(active_map_id)
+	if info["is_scene_map"]:
+		# Ground-level plaza pickups around Citadel Valley's open courtyards
+		var ground_pickups: Array = [
+			{"type": "weapon", "wid": WeaponDB.WeaponId.SHOTGUN, "pos": Vector3(246, 0, -112)},
+			{"type": "weapon", "wid": WeaponDB.WeaponId.SMG, "pos": Vector3(312, 0, -162)},
+			{"type": "weapon", "wid": WeaponDB.WeaponId.ROCKET_LAUNCHER, "pos": Vector3(252, 0, -176)},
+			{"type": "weapon", "wid": WeaponDB.WeaponId.GRENADE_LAUNCHER, "pos": Vector3(308, 0, -104)},
+			{"type": "weapon", "wid": WeaponDB.WeaponId.SNIPER, "pos": Vector3(236, 0, -138)},
+			{"type": "weapon", "wid": WeaponDB.WeaponId.PLASMA_RIFLE, "pos": Vector3(320, 0, -144)},
+			{"type": "weapon", "wid": WeaponDB.WeaponId.FLAMETHROWER, "pos": Vector3(270, 0, -110)},
+			{"type": "weapon", "wid": WeaponDB.WeaponId.TESLA_CANNON, "pos": Vector3(286, 0, -178)},
+			{"type": "weapon", "wid": WeaponDB.WeaponId.QUAD_ROCKET, "pos": Vector3(242, 0, -162)},
+			{"type": "health", "wid": 0, "pos": Vector3(244, 0, -148)},
+			{"type": "health", "wid": 0, "pos": Vector3(310, 0, -138)},
+			{"type": "health", "wid": 0, "pos": Vector3(276, 0, -184)},
+			{"type": "ammo", "wid": 0, "pos": Vector3(260, 0, -104)},
+			{"type": "ammo", "wid": 0, "pos": Vector3(296, 0, -176)},
+			{"type": "ammo", "wid": 0, "pos": Vector3(178, 0, -158)},
+			{"type": "ammo", "wid": 0, "pos": Vector3(382, 0, -144)},
+		]
 
-	for p in ground_pickups:
-		var pos: Vector3 = p["pos"]
-		pos.y = get_terrain_height(pos) + 0.6
-		_spawn_arena_pickup(items_node, item_scene, p["type"], p["wid"], pos)
+		for p in ground_pickups:
+			var pos: Vector3 = p["pos"]
+			pos.y = get_terrain_height(pos) + 0.6
+			_spawn_arena_pickup(items_node, item_scene, p["type"], p["wid"], pos)
 
 	# Elevated rooftop, tower, crane, bunker & outpost exploration loot!
 	for ep in _expansion_pickups:
@@ -494,17 +639,18 @@ func _populate_chaotic_arena() -> void:
 		barrels_node.add_child(barrel)
 		barrel.global_position = bpos
 
-	# Scatter 16 additional ground barrels across the outer valley & courtyards for chain reactions
-	for _i in range(16):
-		var barrel := ExplosiveBarrel.new()
-		barrel.name = "Barrel_%d" % barrel_idx
-		barrel_idx += 1
-		var ang := rng.randf() * TAU
-		var dist := rng.randf_range(36.0, ARENA_RADIUS * 0.92)
-		var bpos := ARENA_CENTER + Vector3(cos(ang) * dist, 0.0, sin(ang) * dist)
-		bpos.y = get_terrain_height(bpos)
-		barrels_node.add_child(barrel)
-		barrel.global_position = bpos
+	# Scatter 16 additional ground barrels across open-ground maps (Citadel Valley & Sunspire Canyon)
+	if active_map_id == "citadel_valley" or active_map_id == "sunspire_canyon":
+		for _i in range(16):
+			var barrel := ExplosiveBarrel.new()
+			barrel.name = "Barrel_%d" % barrel_idx
+			barrel_idx += 1
+			var ang := rng.randf() * TAU
+			var dist := rng.randf_range(36.0, arena_radius * 0.88)
+			var bpos := arena_center + Vector3(cos(ang) * dist, 0.0, sin(ang) * dist)
+			bpos.y = get_terrain_height(bpos)
+			barrels_node.add_child(barrel)
+			barrel.global_position = bpos
 
 func _spawn_arena_pickup(items_node: Node, item_scene: PackedScene, pickup_type: String, wid: int, pos: Vector3) -> void:
 	var item: Item = item_scene.instantiate()

@@ -53,6 +53,8 @@ var _kill_feed_timer: float = 0.0
 
 var _scoreboard_bg: ColorRect
 var _scoreboard_text: RichTextLabel
+var _pause_panel: PanelContainer
+var _pause_map_label: Label
 
 var _zone_panel: ColorRect
 var _zone_name_label: Label
@@ -156,7 +158,7 @@ func _build_hud() -> void:
 	controls.add_theme_color_override("font_color", Color(0.92, 0.94, 0.98, 0.78))
 	controls.add_theme_color_override("font_outline_color", Color.BLACK)
 	controls.add_theme_constant_override("outline_size", 4)
-	controls.text = "LMB Fire  |  RMB Aim  |  Shift Sprint\nR Reload  |  G / MMB Grenade  |  Q Cycle Grenade\n1-0/-/= / Wheel Weapons  |  E Pickup  |  V 1st/3rd Cam\nTab Scoreboard  |  Esc Cursor"
+	controls.text = "LMB Fire  |  RMB Aim  |  Shift Sprint\nR Reload  |  G / MMB Grenade  |  Q Cycle Grenade\n1-0/-/= / Wheel Weapons  |  E Pickup  |  V 1st/3rd Cam\nTab Scoreboard  |  Esc Pause / Maps"
 	add_child(controls)
 
 	_fps_label = Label.new()
@@ -332,7 +334,7 @@ func _build_hud() -> void:
 	_zone_name_label.add_theme_color_override("font_color", Color(0.45, 0.92, 1.0))
 	_zone_name_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_zone_name_label.add_theme_constant_override("outline_size", 5)
-	_zone_name_label.text = "VALLEY OUTSKIRTS"
+	_zone_name_label.text = Game.active_outskirts_name
 	_zone_panel.add_child(_zone_name_label)
 
 	_zone_meta_label = Label.new()
@@ -369,6 +371,85 @@ func _build_hud() -> void:
 	_discovery_sub_label.add_theme_constant_override("outline_size", 5)
 	_discovery_sub_label.visible = false
 	add_child(_discovery_sub_label)
+
+	# 13. Esc Pause & Quick Map Switch Overlay
+	_build_pause_menu()
+
+func _build_pause_menu() -> void:
+	_pause_panel = PanelContainer.new()
+	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_pause_panel.offset_left = -220
+	_pause_panel.offset_right = 220
+	_pause_panel.offset_top = -175
+	_pause_panel.offset_bottom = 175
+	_pause_panel.visible = false
+	_pause_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.06, 0.10, 0.92)
+	sb.border_color = Color(0.35, 0.78, 1.0, 0.75)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(18)
+	_pause_panel.add_theme_stylebox_override("panel", sb)
+	add_child(_pause_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	_pause_panel.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "PAUSED"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
+	vbox.add_child(title)
+
+	_pause_map_label = Label.new()
+	var active_info := Game.get_active_map_info()
+	_pause_map_label.text = "Map: %s" % active_info["name"]
+	_pause_map_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pause_map_label.add_theme_font_size_override("font_size", 15)
+	_pause_map_label.add_theme_color_override("font_color", active_info["accent"])
+	vbox.add_child(_pause_map_label)
+
+	var resume_btn := Button.new()
+	resume_btn.text = "Resume Match"
+	resume_btn.custom_minimum_size = Vector2(0, 40)
+	resume_btn.add_theme_font_size_override("font_size", 17)
+	resume_btn.pressed.connect(func(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	vbox.add_child(resume_btn)
+
+	if Game.is_offline_solo:
+		var switch_lbl := Label.new()
+		switch_lbl.text = "Switch Arena Map"
+		switch_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		switch_lbl.add_theme_font_size_override("font_size", 14)
+		switch_lbl.add_theme_color_override("font_color", Color(0.78, 0.84, 0.94))
+		vbox.add_child(switch_lbl)
+
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 8)
+		vbox.add_child(grid)
+
+		for mid in MapDB.get_map_ids():
+			var minfo := MapDB.get_map(mid)
+			var mbtn := Button.new()
+			mbtn.text = minfo["name"]
+			mbtn.custom_minimum_size = Vector2(180, 34)
+			mbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			mbtn.disabled = (mid == Game.active_map_id)
+			if mid == Game.active_map_id:
+				mbtn.text = "%s (Active)" % minfo["short_name"]
+			mbtn.pressed.connect(func(): Game.switch_map.call_deferred(mid))
+			grid.add_child(mbtn)
+
+	var menu_btn := Button.new()
+	menu_btn.text = "Return to Main Menu"
+	menu_btn.custom_minimum_size = Vector2(0, 38)
+	menu_btn.pressed.connect(func(): Game.return_to_menu.call_deferred())
+	vbox.add_child(menu_btn)
 
 func _make_rect(parent: Node, pos: Vector2, sz: Vector2, col: Color) -> ColorRect:
 	var r := ColorRect.new()
@@ -409,6 +490,10 @@ func _physics_process(delta: float) -> void:
 			_dead_banner.text = "ELIMINATED! Waiting for round end..."
 	else:
 		_dead_banner.visible = false
+
+	# Pause menu visibility (toggled when Esc releases mouse cursor)
+	if _pause_panel != null:
+		_pause_panel.visible = (Input.mouse_mode != Input.MOUSE_MODE_CAPTURED)
 
 	# Dynamic Crosshair position & color
 	_crosshair_root.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not player.dead
@@ -528,15 +613,16 @@ func _physics_process(delta: float) -> void:
 	if _hud_slow_timer >= 0.1:
 		_hud_slow_timer = 0.0
 		var status_txt := ""
+		var map_label: String = Game.get_active_map_info()["name"].to_upper()
 		if Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH:
-			status_txt = "CHAOS DEATHMATCH (First to %d)  |  Your Kills: %d" % [Game.max_score, player.score]
+			status_txt = "%s  •  DEATHMATCH (First to %d)  |  Your Kills: %d" % [map_label, Game.max_score, player.score]
 		else:
 			var alive := 0
 			if Game.players != null:
 				for p in Game.players.get_children():
 					if p is Player and not p.dead:
 						alive += 1
-			status_txt = "BATTLE ROYALE  |  Alive: %d  |  Your Kills: %d" % [alive, player.score]
+			status_txt = "%s  •  BATTLE ROYALE  |  Alive: %d  |  Your Kills: %d" % [map_label, alive, player.score]
 		if status_txt != _cached_match_status:
 			_cached_match_status = status_txt
 			_match_status_label.text = status_txt
@@ -624,7 +710,7 @@ func _update_exploration_hud() -> void:
 			SoundFX.play_2d(self, "pickup", -6.0, 0.04)
 	elif _current_landmark_id != "__outskirts__":
 		_current_landmark_id = "__outskirts__"
-		_zone_name_label.text = "VALLEY OUTSKIRTS"
+		_zone_name_label.text = Game.active_outskirts_name
 		_zone_name_label.add_theme_color_override("font_color", Color(0.82, 0.86, 0.92))
 
 	var alt_str := "ALT +%dm" % alt if alt >= 2 else "GROUND"
@@ -632,10 +718,11 @@ func _update_exploration_hud() -> void:
 
 func _populate_scoreboard(is_over: bool) -> void:
 	_scoreboard_text.clear()
+	var map_name: String = Game.get_active_map_info()["name"].to_upper()
 	if is_over:
-		_scoreboard_text.append_text("[center][b][color=#ffdd44][font_size=30]MATCH OVER![/font_size][/color][/b][/center]\n\n")
+		_scoreboard_text.append_text("[center][b][color=#ffdd44][font_size=30]MATCH OVER![/font_size][/color][/b]\n[color=#a8b8d0][font_size=16]%s[/font_size][/color][/center]\n\n" % map_name)
 	else:
-		_scoreboard_text.append_text("[center][b][color=#66d9ff][font_size=26]SCOREBOARD[/font_size][/color][/b][/center]\n\n")
+		_scoreboard_text.append_text("[center][b][color=#66d9ff][font_size=26]SCOREBOARD[/font_size][/color][/b]\n[color=#a8b8d0][font_size=16]%s[/font_size][/color][/center]\n\n" % map_name)
 
 	if Game.players == null:
 		return

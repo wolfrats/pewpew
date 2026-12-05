@@ -257,9 +257,9 @@ func _on_timer_timeout() -> void:
 	if randf() < 0.45:
 		strafe_sign = -strafe_sign
 
-	var offset_from_arena := Vector2(player.global_position.x - Game.ARENA_CENTER.x, player.global_position.z - Game.ARENA_CENTER.z)
-	if offset_from_arena.length_squared() > (Game.ARENA_RADIUS * 1.25) * (Game.ARENA_RADIUS * 1.25):
-		var back := (Game.ARENA_CENTER - player.global_position).normalized()
+	var offset_from_arena := Vector2(player.global_position.x - Game.arena_center.x, player.global_position.z - Game.arena_center.z)
+	if offset_from_arena.length_squared() > (Game.arena_radius * 1.25) * (Game.arena_radius * 1.25):
+		var back := (Game.arena_center - player.global_position).normalized()
 		var desired_yaw := atan2(-back.x, -back.z)
 		player.rotation.y = desired_yaw
 		input_dir = Vector2(0.0, -1.0)

@@ -57,7 +57,7 @@ func _ready() -> void:
 	dead = false
 	health = Game.max_health
 	$Label3D.visible = not is_local
-	global_position = Game.get_random_arena_spawn(SPAWN_HEIGHT)
+	global_position = Game.get_random_arena_spawn()
 	sync_pos = global_position
 
 	# Give every player/bot a distinctive team/fighter tint on their body capsule
@@ -251,7 +251,7 @@ func respawn_full() -> void:
 	last_hit = 0
 	knockback_vel = Vector3.ZERO
 	velocity = Vector3.ZERO
-	global_position = Game.get_random_arena_spawn(SPAWN_HEIGHT)
+	global_position = Game.get_random_arena_spawn()
 	sync_pos = global_position
 	_init_starter_loadout()
 	_rebuild_held_weapon()
@@ -329,19 +329,22 @@ func handle_movement(delta: float, do_jump: bool, input_dir: Vector2, is_sprinti
 	velocity.z = move_toward(velocity.z, desired_z + knockback_vel.z, accel * delta)
 
 	# Keep players from falling into the void forever
-	if global_position.y < -80.0 and not dead:
+	if global_position.y < Game.active_void_y and not dead:
 		health = -1.0
 		last_weapon_hit = "The Abyss"
+		if last_hit == 0:
+			last_hit = peer_id
 
 	if health <= 0.0 and not dead:
 		dead = true
 		respawn_timer = 2.6
-		Game.die.rpc(peer_id, last_hit, last_weapon_hit)
+		var killer_id := last_hit if last_hit != 0 else peer_id
+		Game.die.rpc(peer_id, killer_id, last_weapon_hit)
 
 	if dead and Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH:
 		respawn_timer -= delta
 		if respawn_timer <= 0.0:
-			global_position = Game.get_random_arena_spawn(SPAWN_HEIGHT)
+			global_position = Game.get_random_arena_spawn()
 			velocity = Vector3.ZERO
 			knockback_vel = Vector3.ZERO
 			health = Game.max_health

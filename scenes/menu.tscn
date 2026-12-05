@@ -50,19 +50,53 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -190.0
-offset_top = -150.0
-offset_right = 190.0
-offset_bottom = 210.0
+offset_left = -280.0
+offset_top = -220.0
+offset_right = 280.0
+offset_bottom = 295.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
 [node name="Name" type="LineEdit" parent="VBoxContainer"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 placeholder_text = "Display Name (default: ChaosPlayer)"
 max_length = 16
+
+[node name="MapHeader" type="Label" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.98, 1)
+theme_override_font_sizes/font_size = 15
+text = "SELECT ARENA MAP"
+horizontal_alignment = 1
+
+[node name="MapButtons" type="HBoxContainer" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="MapInfoPanel" type="PanelContainer" parent="VBoxContainer"]
+layout_mode = 2
+
+[node name="MapInfoVBox" type="VBoxContainer" parent="VBoxContainer/MapInfoPanel"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="MapTitle" type="Label" parent="VBoxContainer/MapInfoPanel/MapInfoVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 19
+text = "Citadel Valley — Alpine Town, Crane Yard & Skybridges"
+horizontal_alignment = 1
+
+[node name="MapDesc" type="Label" parent="VBoxContainer/MapInfoPanel/MapInfoVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.87, 0.93, 0.92)
+theme_override_font_sizes/font_size = 13
+text = "Rolling terrain, 4-tier Central Citadel, shipping container crane yard, festival soundstage, and covered bunker tunnels."
+horizontal_alignment = 1
+autowrap_mode = 2
 
 [node name="ErrorMessage" type="Label" parent="VBoxContainer"]
 visible = false
@@ -71,13 +105,13 @@ theme_override_colors/font_color = Color(1, 0.35, 0.3, 1)
 horizontal_alignment = 1
 
 [node name="SoloDM" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(360, 58)
+custom_minimum_size = Vector2(360, 54)
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "PLAY CHAOS DEATHMATCH (Solo + Bots)"
 
 [node name="SoloBR" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(360, 52)
+custom_minimum_size = Vector2(360, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "PLAY BATTLE ROYALE (Solo + Bots)"
@@ -91,12 +125,12 @@ text = "Online Multiplayer"
 horizontal_alignment = 1
 
 [node name="ConnectDM" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(360, 42)
+custom_minimum_size = Vector2(360, 40)
 layout_mode = 2
 text = "Join Online Deathmatch"
 
 [node name="ConnectBR" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(360, 42)
+custom_minimum_size = Vector2(360, 40)
 layout_mode = 2
 text = "Join Online Battle Royale"
 
@@ -126,7 +160,7 @@ grow_horizontal = 0
 grow_vertical = 0
 horizontal_alignment = 2
 text = "WASD Move • Shift Sprint • Space Jump • LMB Shoot • RMB Aim • R Reload
-G / MMB Throw Grenade • Q Cycle Grenade • 1-7 Guns • E Pickup • V 1st/3rd Cam"
+G / MMB Throw Grenade • Q Cycle Grenade • 1-0/-/= Guns • E Pickup • V 1st/3rd Cam • Esc Pause/Maps"
 
 [connection signal="pressed" from="VBoxContainer/SoloDM" to="." method="_on_solo_dm_pressed"]
 [connection signal="pressed" from="VBoxContainer/SoloBR" to="." method="_on_solo_br_pressed"]

@@ -318,8 +318,6 @@ func _input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
 
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
 
 	if event.is_action_pressed(&"reload"):
@@ -340,6 +338,11 @@ func _input(event: InputEvent) -> void:
 			if event.is_action_pressed("weapon_%d" % (i + 1)):
 				player.select_weapon(i)
 				break
+
+func _unhandled_input(event: InputEvent) -> void:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _on_view_cast_body_entered(body: Node) -> void:
 	if body is Item and not items_visible.has(body):
