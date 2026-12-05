@@ -12,16 +12,49 @@ var exploded: bool = false
 var _visual: Node3D = null
 var _col: CollisionShape3D = null
 
+static var _shared_shape: CylinderShape3D = null
+static var _shared_red_mat: StandardMaterial3D = null
+static var _shared_band_mat: StandardMaterial3D = null
+static var _shared_body_mesh: CylinderMesh = null
+static var _shared_band_mesh: CylinderMesh = null
+
+static func _ensure_shared_resources() -> void:
+	if _shared_shape == null:
+		_shared_shape = CylinderShape3D.new()
+		_shared_shape.radius = 0.62
+		_shared_shape.height = 1.65
+	if _shared_red_mat == null and DisplayServer.get_name() != "headless":
+		_shared_red_mat = StandardMaterial3D.new()
+		_shared_red_mat.albedo_color = Color(0.88, 0.12, 0.1)
+		_shared_red_mat.metallic = 0.45
+		_shared_red_mat.roughness = 0.35
+
+		_shared_band_mat = StandardMaterial3D.new()
+		_shared_band_mat.albedo_color = Color(1.0, 0.82, 0.08)
+		_shared_band_mat.emission_enabled = true
+		_shared_band_mat.emission = Color(1.0, 0.65, 0.05)
+		_shared_band_mat.emission_energy_multiplier = 0.65
+
+		_shared_body_mesh = CylinderMesh.new()
+		_shared_body_mesh.top_radius = 0.58
+		_shared_body_mesh.bottom_radius = 0.58
+		_shared_body_mesh.height = 1.6
+		_shared_body_mesh.radial_segments = 14
+
+		_shared_band_mesh = CylinderMesh.new()
+		_shared_band_mesh.top_radius = 0.61
+		_shared_band_mesh.bottom_radius = 0.61
+		_shared_band_mesh.height = 0.16
+		_shared_band_mesh.radial_segments = 14
+
 func _ready() -> void:
+	_ensure_shared_resources()
 	collision_layer = 9 # Layer 1 (solid) + Layer 4 (bit 8 = barrel/destructible)
 	collision_mask = 0
 	add_to_group("explosive_barrels")
 
 	_col = CollisionShape3D.new()
-	var shape := CylinderShape3D.new()
-	shape.radius = 0.62
-	shape.height = 1.65
-	_col.shape = shape
+	_col.shape = _shared_shape
 	_col.position = Vector3(0, 0.825, 0)
 	add_child(_col)
 
@@ -33,37 +66,16 @@ func _build_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 
-	var red_mat := StandardMaterial3D.new()
-	red_mat.albedo_color = Color(0.88, 0.12, 0.1)
-	red_mat.metallic = 0.45
-	red_mat.roughness = 0.35
-
-	var band_mat := StandardMaterial3D.new()
-	band_mat.albedo_color = Color(1.0, 0.82, 0.08)
-	band_mat.emission_enabled = true
-	band_mat.emission = Color(1.0, 0.65, 0.05)
-	band_mat.emission_energy_multiplier = 0.65
-
 	var body := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.58
-	cyl.bottom_radius = 0.58
-	cyl.height = 1.6
-	cyl.radial_segments = 14
-	body.mesh = cyl
-	body.material_override = red_mat
+	body.mesh = _shared_body_mesh
+	body.material_override = _shared_red_mat
 	body.position = Vector3(0, 0.8, 0)
 	_visual.add_child(body)
 
 	for y in [0.45, 1.15]:
 		var band := MeshInstance3D.new()
-		var bcyl := CylinderMesh.new()
-		bcyl.top_radius = 0.61
-		bcyl.bottom_radius = 0.61
-		bcyl.height = 0.16
-		bcyl.radial_segments = 14
-		band.mesh = bcyl
-		band.material_override = band_mat
+		band.mesh = _shared_band_mesh
+		band.material_override = _shared_band_mat
 		band.position = Vector3(0, y, 0)
 		_visual.add_child(band)
 

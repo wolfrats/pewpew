@@ -13,8 +13,26 @@ var jump_timer: float = 1.5
 var burst_remaining: int = 0
 var burst_pause: float = 0.0
 
+const BOT_WEAPON_POOL: Array[int] = [
+	WeaponDB.WeaponId.ASSAULT_RIFLE,
+	WeaponDB.WeaponId.SHOTGUN,
+	WeaponDB.WeaponId.SMG,
+	WeaponDB.WeaponId.ROCKET_LAUNCHER,
+	WeaponDB.WeaponId.ROCKET_LAUNCHER,
+	WeaponDB.WeaponId.GRENADE_LAUNCHER,
+	WeaponDB.WeaponId.MINIGUN,
+	WeaponDB.WeaponId.RAILGUN,
+]
+
+static func pick_random_weapon_id() -> int:
+	return BOT_WEAPON_POOL.pick_random()
+
 func _ready() -> void:
-	_assign_random_weapon()
+	if player.owned_weapons.has(player.equipped_weapon):
+		var spec := WeaponDB.get_weapon(player.equipped_weapon)
+		player.owned_weapons[player.equipped_weapon] = {"mag": spec["mag_size"], "reserve": 9999}
+	else:
+		_assign_random_weapon()
 	strafe_sign = -1.0 if randf() < 0.5 else 1.0
 	grenade_timer = randf_range(3.5, 9.0)
 	jump_timer = randf_range(1.0, 3.0)
@@ -22,17 +40,7 @@ func _ready() -> void:
 
 func _assign_random_weapon() -> void:
 	# Mix of chaotic guns: AR, Shotgun, SMG, Rocket Launcher, Grenade Launcher, Minigun, Railgun!
-	var pool: Array[int] = [
-		WeaponDB.WeaponId.ASSAULT_RIFLE,
-		WeaponDB.WeaponId.SHOTGUN,
-		WeaponDB.WeaponId.SMG,
-		WeaponDB.WeaponId.ROCKET_LAUNCHER,
-		WeaponDB.WeaponId.ROCKET_LAUNCHER,
-		WeaponDB.WeaponId.GRENADE_LAUNCHER,
-		WeaponDB.WeaponId.MINIGUN,
-		WeaponDB.WeaponId.RAILGUN,
-	]
-	var wid: int = pool.pick_random()
+	var wid: int = pick_random_weapon_id()
 	player.equipped_weapon = wid
 	var spec := WeaponDB.get_weapon(wid)
 	player.owned_weapons[wid] = {"mag": spec["mag_size"], "reserve": 9999}

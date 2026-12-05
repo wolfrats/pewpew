@@ -6,6 +6,13 @@ signal player_hurt(hit_id, from_id, damage, is_crit)
 signal hit_confirmed(shooter_id, target_id, damage, is_crit, killed)
 
 const IP_ADDRESS: String = "ca.johnwesthoff.com"
+const MAP_SCENE_PATH: String = "res://scenes/map.tscn"
+const TERRAIN_DATA_DIR: String = "res://terrain_data"
+const ITEM_SCENE_PATH: String = "res://scenes/items/item.tscn"
+const PLAYER_SCENE_PATH: String = "res://player/player.tscn"
+const PLAYER_CONTROLLER_SCENE_PATH: String = "res://player/player_controller.tscn"
+const AI_SCENE_PATH: String = "res://player/ai.tscn"
+const FastTerrainCollisionScript := preload("res://scenes/fast_terrain_collision.gd")
 const max_health: float = 100.0
 const max_score: int = 15
 const game_timer: float = 20.0
@@ -18,6 +25,15 @@ const ARENA_RADIUS: float = 115.0
 enum GAME_TYPES {
 	BATTLE_ROYALE = 13370,
 	DEATH_MATCH = 13371,
+}
+
+enum _WarmupStage {
+	IDLE,
+	LOADING_RESOURCES,
+	BUILDING_MAP,
+	BUILDING_COLLISION,
+	WARMUP_FRAME,
+	READY,
 }
 
 var main: Node = null
@@ -38,9 +54,25 @@ var is_offline_solo: bool = false
 
 var active_game_type: GAME_TYPES = GAME_TYPES.DEATH_MATCH
 
+# Background preloading & map warmup state
+var _warmup_stage: _WarmupStage = _WarmupStage.IDLE
+var _threaded_paths: Array[String] = []
+var _region_paths: Array[String] = []
+var _map_scene: PackedScene = null
+var _item_scene: PackedScene = null
+var _player_scene: PackedScene = null
+var _ai_scene: PackedScene = null
+var _preloaded_regions: Array = []
+var _warm_map: Node = null
+var _legacy_items_template: Node = null
+var _terrain_collision: StaticBody3D = null
+var _static_map_children: Array[Node] = []
+var _warmup_frames_left: int = 0
+
 func _ready() -> void:
+	set_process(false)
 	_ensure_input_actions()
-	SoundFX.ensure_loaded()
+	SoundFX.preload_async()
 	if InputMap.has_action(&"pick_up") and InputMap.action_get_events(&"pick_up").size() > 0:
 		pickup_key = InputMap.action_get_events(&"pick_up")[0].as_text().replace(" (Physical)", "")
 
@@ -55,6 +87,199 @@ func _ready() -> void:
 
 	multiplayer.peer_connected.connect(spawn_player)
 	multiplayer.peer_disconnected.connect(remove_player)
+
+	# Kick off background threaded loading of map, terrain regions, and gameplay scenes immediately!
+	_begin_background_preload()
+
+func _exit_tree() -> void:
+	if _legacy_items_template != null and is_instance_valid(_legacy_items_template) and not _legacy_items_template.is_inside_tree():
+		_legacy_items_template.free()
+		_legacy_items_template = null
+
+func is_map_ready() -> bool:
+	return _warmup_stage == _WarmupStage.READY and _warm_map != null and is_instance_valid(_warm_map)
+
+func _begin_background_preload() -> void:
+	if _warmup_stage != _WarmupStage.IDLE:
+		return
+	_threaded_paths.clear()
+	_region_paths.clear()
+
+	# Discover all Terrain3D region files so they load in parallel on worker threads.
+	var dir := DirAccess.open(TERRAIN_DATA_DIR)
+	if dir != null:
+		for f in dir.get_files():
+			var clean_name := f.trim_suffix(".remap")
+			if clean_name.ends_with(".res"):
+				var path := TERRAIN_DATA_DIR + "/" + clean_name
+				if not _region_paths.has(path):
+					_region_paths.append(path)
+
+	_threaded_paths.append(MAP_SCENE_PATH)
+	_threaded_paths.append(ITEM_SCENE_PATH)
+	_threaded_paths.append(PLAYER_SCENE_PATH)
+	_threaded_paths.append(PLAYER_CONTROLLER_SCENE_PATH)
+	_threaded_paths.append(AI_SCENE_PATH)
+	for rp in _region_paths:
+		_threaded_paths.append(rp)
+
+	for path in _threaded_paths:
+		ResourceLoader.load_threaded_request(path)
+
+	_warmup_stage = _WarmupStage.LOADING_RESOURCES
+	if not OS.has_feature("dedicated_server"):
+		set_process(true)
+
+func _process(_delta: float) -> void:
+	if is_dedicated_server or main == null or not is_instance_valid(main):
+		set_process(false)
+		return
+
+	match _warmup_stage:
+		_WarmupStage.LOADING_RESOURCES:
+			for path in _threaded_paths:
+				var st := ResourceLoader.load_threaded_get_status(path)
+				if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+					return
+			_collect_preloaded_resources()
+			_warmup_stage = _WarmupStage.BUILDING_MAP
+		_WarmupStage.BUILDING_MAP:
+			_build_warm_map_base()
+			_warmup_stage = _WarmupStage.BUILDING_COLLISION
+		_WarmupStage.BUILDING_COLLISION:
+			if _terrain_collision == null or _terrain_collision.build_step(3):
+				_attach_terrain_collision()
+				_warmup_frames_left = 1
+				_warmup_stage = _WarmupStage.WARMUP_FRAME
+		_WarmupStage.WARMUP_FRAME:
+			if _warmup_frames_left > 0:
+				_warmup_frames_left -= 1
+				return
+			# Keep map warm in memory, but pause & hide 3D rendering while idling on the menu.
+			if map == null and _warm_map != null and is_instance_valid(_warm_map):
+				_set_map_active(_warm_map, false)
+			_warmup_stage = _WarmupStage.READY
+			set_process(false)
+		_:
+			set_process(false)
+
+func _collect_preloaded_resources() -> void:
+	_map_scene = _get_or_load_threaded(MAP_SCENE_PATH) as PackedScene
+	_item_scene = _get_or_load_threaded(ITEM_SCENE_PATH) as PackedScene
+	_player_scene = _get_or_load_threaded(PLAYER_SCENE_PATH) as PackedScene
+	_ai_scene = _get_or_load_threaded(AI_SCENE_PATH) as PackedScene
+	# Ensure player_controller.tscn is cached too
+	_get_or_load_threaded(PLAYER_CONTROLLER_SCENE_PATH)
+
+	_preloaded_regions.clear()
+	for rp in _region_paths:
+		var reg = _get_or_load_threaded(rp)
+		if reg != null:
+			_preloaded_regions.append(reg)
+
+func _get_or_load_threaded(path: String) -> Resource:
+	var st := ResourceLoader.load_threaded_get_status(path)
+	if st == ResourceLoader.THREAD_LOAD_LOADED or st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		var res := ResourceLoader.load_threaded_get(path)
+		if res != null:
+			return res
+	return ResourceLoader.load(path)
+
+func _build_warm_map_base() -> void:
+	if _warm_map != null and is_instance_valid(_warm_map):
+		return
+	if _map_scene == null:
+		_map_scene = ResourceLoader.load(MAP_SCENE_PATH) as PackedScene
+
+	_warm_map = _map_scene.instantiate()
+
+	# Detach static Items from map.tscn before entering tree so MultiplayerSynchronizers
+	# only register after multiplayer.multiplayer_peer is configured for a match.
+	var items_node := _warm_map.get_node_or_null("Items")
+	if items_node != null:
+		_warm_map.remove_child(items_node)
+		if _legacy_items_template != null and is_instance_valid(_legacy_items_template):
+			_legacy_items_template.free()
+		_legacy_items_template = items_node
+
+	# Disable unused interactive grass heightmap generation.
+	var grass := _warm_map.get_node_or_null("SimpleGrassTextured")
+	if grass != null and "interactive" in grass:
+		grass.interactive = false
+
+	# Disable Terrain3D's slow 7.5s built-in FULL_GAME collision builder and feed
+	# our parallel-loaded region resources directly into Terrain3DData (~1ms!).
+	var terrain := _warm_map.get_node_or_null("Terrain3D")
+	var use_preloaded_regions := terrain != null and not _preloaded_regions.is_empty()
+	if terrain != null:
+		terrain.collision_mode = 0 # Terrain3DCollision.CollisionMode.DISABLED
+		if use_preloaded_regions:
+			terrain.data_directory = ""
+
+	main.add_child(_warm_map)
+	main.move_child(_warm_map, 0)
+
+	if use_preloaded_regions and terrain.data != null:
+		var first_reg = _preloaded_regions[0]
+		if first_reg.has_method("get_region_size"):
+			terrain.region_size = first_reg.get_region_size()
+		var last_idx := _preloaded_regions.size() - 1
+		for i in range(_preloaded_regions.size()):
+			terrain.data.add_region(_preloaded_regions[i], i == last_idx)
+		_preloaded_regions.clear()
+
+	_static_map_children.clear()
+	for child in _warm_map.get_children():
+		_static_map_children.append(child)
+
+	if terrain != null and terrain.data != null:
+		_terrain_collision = FastTerrainCollisionScript.new()
+		_terrain_collision.setup(terrain)
+
+func _attach_terrain_collision() -> void:
+	if _terrain_collision != null and is_instance_valid(_terrain_collision) and _warm_map != null and is_instance_valid(_warm_map):
+		if _terrain_collision.get_parent() == null:
+			_warm_map.add_child(_terrain_collision)
+			_static_map_children.append(_terrain_collision)
+
+func _ensure_warm_map_ready() -> void:
+	set_process(false)
+	if _warmup_stage == _WarmupStage.IDLE:
+		_begin_background_preload()
+		set_process(false)
+	if _warmup_stage == _WarmupStage.LOADING_RESOURCES:
+		_collect_preloaded_resources()
+		_warmup_stage = _WarmupStage.BUILDING_MAP
+	if _warmup_stage == _WarmupStage.BUILDING_MAP:
+		_build_warm_map_base()
+		_warmup_stage = _WarmupStage.BUILDING_COLLISION
+	if _warmup_stage == _WarmupStage.BUILDING_COLLISION:
+		if _terrain_collision != null:
+			_terrain_collision.finish_build()
+		_attach_terrain_collision()
+		_warmup_stage = _WarmupStage.READY
+	elif _warmup_stage == _WarmupStage.WARMUP_FRAME:
+		_warmup_stage = _WarmupStage.READY
+
+func _set_map_active(target_map: Node, active: bool) -> void:
+	if target_map == null or not is_instance_valid(target_map):
+		return
+	target_map.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+	for child in target_map.get_children():
+		if child is Camera3D:
+			child.current = active
+		elif child is Node3D:
+			child.visible = active
+
+func _reset_warm_map_dynamic_nodes() -> void:
+	if _warm_map == null or not is_instance_valid(_warm_map):
+		return
+	var to_free: Array[Node] = []
+	for child in _warm_map.get_children():
+		if not _static_map_children.has(child):
+			to_free.append(child)
+	for n in to_free:
+		n.free()
 
 func _ensure_input_actions() -> void:
 	var key_bindings := {
@@ -125,9 +350,6 @@ func get_random_arena_spawn(drop_height: float = 65.0) -> Vector3:
 	return Vector3(pos.x, ground_y + drop_height, pos.z)
 
 func load_map() -> void:
-	if map != null:
-		map.free()
-		map = null
 	if players != null and (multiplayer.is_server() or is_offline_solo):
 		for p in players.get_children():
 			p.free()
@@ -140,19 +362,35 @@ func load_map() -> void:
 	curr_item_id = 100
 	br_kill_count = 0
 
-	map = preload("res://scenes/map.tscn").instantiate()
-	main.add_child(map)
+	# Reuse pre-warmed map (or finish any remaining warmup synchronously on cold start).
+	if _warm_map == null or not is_instance_valid(_warm_map):
+		_warmup_stage = _WarmupStage.IDLE
+	_ensure_warm_map_ready()
+	_reset_warm_map_dynamic_nodes()
+
+	map = _warm_map
+	_set_map_active(map, true)
+
+	# Re-attach a fresh copy of the map's static Items after multiplayer_peer is ready.
+	if _legacy_items_template != null and is_instance_valid(_legacy_items_template):
+		var fresh_items := _legacy_items_template.duplicate()
+		fresh_items.name = "Items"
+		map.add_child(fresh_items)
 
 	_populate_chaotic_arena()
 
-	# Spawn chaotic AI bots
+	# Spawn chaotic AI bots (pre-pick weapon before add_child to avoid double weapon-model builds)
+	if _ai_scene == null:
+		_ai_scene = ResourceLoader.load(AI_SCENE_PATH) as PackedScene
+	var ai_script = preload("res://player/ai.gd")
 	for i in Server.BOT_NAMES.size():
 		var bot_id := -4 - i
-		var bot: Player = spawn_player(bot_id)
+		var initial_wid: int = ai_script.pick_random_weapon_id()
+		var bot: Player = spawn_player(bot_id, initial_wid)
 		bot.set_multiplayer_authority(Server.PEER_ID)
 		bot.peer_name = Server.BOT_NAMES[i]
 		if multiplayer.is_server() or is_offline_solo:
-			bot.add_child(preload("res://player/ai.tscn").instantiate())
+			bot.add_child(_ai_scene.instantiate())
 
 	# Spawn local human player (both offline solo/listen-server AND remote clients!)
 	if not is_dedicated_server:
@@ -177,7 +415,9 @@ func _populate_chaotic_arena() -> void:
 	barrels_node.name = "Barrels"
 	map.add_child(barrels_node)
 
-	var item_scene := preload("res://scenes/items/item.tscn")
+	if _item_scene == null:
+		_item_scene = ResourceLoader.load(ITEM_SCENE_PATH) as PackedScene
+	var item_scene := _item_scene
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261204 # Deterministic across server & clients!
 
@@ -233,13 +473,17 @@ func _populate_chaotic_arena() -> void:
 		barrels_node.add_child(barrel)
 		barrel.global_position = bpos
 
-func spawn_player(id: int) -> Player:
+func spawn_player(id: int, initial_weapon: int = -1) -> Player:
 	if id == 1 and is_dedicated_server:
 		return null
 	if players.has_node(str(id)):
 		return players.get_node(str(id))
-	var player: Player = preload("res://player/player.tscn").instantiate()
+	if _player_scene == null:
+		_player_scene = ResourceLoader.load(PLAYER_SCENE_PATH) as PackedScene
+	var player: Player = _player_scene.instantiate()
 	player.peer_id = id
+	if initial_weapon >= 0:
+		player.equipped_weapon = initial_weapon
 	players.add_child(player, true)
 	fresh_load = false
 	return player

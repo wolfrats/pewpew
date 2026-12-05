@@ -28,6 +28,27 @@ var _respawn_timer: float = 0.0
 var _visual_root: Node3D = null
 var _bob_time: float = 0.0
 
+static var _shared_ring_mesh: TorusMesh = null
+static var _ring_mat_cache: Dictionary = {}
+
+static func _get_ring_mesh() -> TorusMesh:
+	if _shared_ring_mesh == null:
+		_shared_ring_mesh = TorusMesh.new()
+		_shared_ring_mesh.inner_radius = 0.72
+		_shared_ring_mesh.outer_radius = 0.92
+	return _shared_ring_mesh
+
+static func _get_ring_material(glow_col: Color) -> StandardMaterial3D:
+	var key := glow_col.to_html(true)
+	if _ring_mat_cache.has(key):
+		return _ring_mat_cache[key]
+	var rmat := StandardMaterial3D.new()
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rmat.albedo_color = glow_col
+	_ring_mat_cache[key] = rmat
+	return rmat
+
 @export var item_name: String = "":
 	set(value):
 		item_name = value
@@ -75,13 +96,7 @@ func _build_visual() -> void:
 
 	# Glowing halo ring beneath pickup so it stands out on terrain
 	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.72
-	torus.outer_radius = 0.92
-	ring.mesh = torus
-	var rmat := StandardMaterial3D.new()
-	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring.mesh = _get_ring_mesh()
 	var glow_col: Color
 	if pickup_type == "health":
 		glow_col = Color(0.2, 1.0, 0.35, 0.75)
@@ -90,8 +105,7 @@ func _build_visual() -> void:
 	else:
 		glow_col = WeaponDB.get_weapon(weapon_id)["accent"]
 		glow_col.a = 0.78
-	rmat.albedo_color = glow_col
-	ring.material_override = rmat
+	ring.material_override = _get_ring_material(glow_col)
 	ring.position = Vector3(0, 0.18, 0)
 	_visual_root.add_child(ring)
 

@@ -1,7 +1,14 @@
 class_name WeaponModelBuilder
 extends RefCounted
 
+static var _mat_cache: Dictionary = {}
+static var _box_cache: Dictionary = {}
+static var _cyl_cache: Dictionary = {}
+
 static func _mat(col: Color, metallic: float = 0.35, roughness: float = 0.45, emission: Color = Color.BLACK, emission_energy: float = 0.0) -> StandardMaterial3D:
+	var key := "%s|%.3f|%.3f|%s|%.3f" % [col.to_html(true), metallic, roughness, emission.to_html(true), emission_energy]
+	if _mat_cache.has(key):
+		return _mat_cache[key]
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.metallic = metallic
@@ -10,13 +17,32 @@ static func _mat(col: Color, metallic: float = 0.35, roughness: float = 0.45, em
 		m.emission_enabled = true
 		m.emission = emission
 		m.emission_energy_multiplier = emission_energy
+	_mat_cache[key] = m
 	return m
+
+static func _get_box(size: Vector3) -> BoxMesh:
+	if _box_cache.has(size):
+		return _box_cache[size]
+	var box := BoxMesh.new()
+	box.size = size
+	_box_cache[size] = box
+	return box
+
+static func _get_cyl(top_radius: float, bottom_radius: float, height: float, radial_segments: int = 10) -> CylinderMesh:
+	var key := "%.4f|%.4f|%.4f|%d" % [top_radius, bottom_radius, height, radial_segments]
+	if _cyl_cache.has(key):
+		return _cyl_cache[key]
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = top_radius
+	cyl.bottom_radius = bottom_radius
+	cyl.height = height
+	cyl.radial_segments = radial_segments
+	_cyl_cache[key] = cyl
+	return cyl
 
 static func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mi.mesh = box
+	mi.mesh = _get_box(size)
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
@@ -25,12 +51,7 @@ static func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material,
 
 static func _add_cyl(parent: Node3D, radius: float, height: float, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3(90, 0, 0)) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = radius
-	cyl.bottom_radius = radius
-	cyl.height = height
-	cyl.radial_segments = 10
-	mi.mesh = cyl
+	mi.mesh = _get_cyl(radius, radius, height, 10)
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
@@ -80,11 +101,7 @@ static func build_weapon_model(weapon_id: int) -> Node3D:
 			_add_cyl(root, 0.15, 0.16, Vector3(0, 0.05, -0.82), dark_mat) # front ring
 			# Red rocket warhead peeking out front!
 			var cone := MeshInstance3D.new()
-			var cmesh := CylinderMesh.new()
-			cmesh.top_radius = 0.015
-			cmesh.bottom_radius = 0.11
-			cmesh.height = 0.34
-			cone.mesh = cmesh
+			cone.mesh = _get_cyl(0.015, 0.11, 0.34, 16)
 			cone.material_override = accent_mat
 			cone.position = Vector3(0, 0.05, -0.96)
 			cone.rotation_degrees = Vector3(-90, 0, 0)

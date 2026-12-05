@@ -113,6 +113,9 @@ func _init_starter_loadout() -> void:
 		}
 	if peer_id >= 0:
 		equipped_weapon = WeaponDB.WeaponId.ASSAULT_RIFLE
+	elif not owned_weapons.has(equipped_weapon):
+		var ws := WeaponDB.get_weapon(equipped_weapon)
+		owned_weapons[equipped_weapon] = {"mag": ws["mag_size"], "reserve": 9999}
 	active_grenade = WeaponDB.GrenadeId.FRAG
 	is_reloading = false
 	reload_time_left = 0.0

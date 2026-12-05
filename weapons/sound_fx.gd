@@ -4,26 +4,48 @@ extends RefCounted
 const SAMPLE_RATE: int = 22050
 static var _cache: Dictionary = {}
 static var _initialized: bool = false
+static var _load_task_id: int = -1
+
+static func preload_async() -> void:
+	if _initialized or _load_task_id != -1:
+		return
+	if DisplayServer.get_name() == "headless":
+		_initialized = true
+		return
+	_load_task_id = WorkerThreadPool.add_task(_generate_all_streams)
 
 static func ensure_loaded() -> void:
 	if _initialized:
 		return
+	if _load_task_id != -1:
+		WorkerThreadPool.wait_for_task_completion(_load_task_id)
+		_load_task_id = -1
+		return
+	if DisplayServer.get_name() == "headless":
+		_initialized = true
+		return
+	_generate_all_streams()
+
+static func _generate_all_streams() -> void:
+	var generated := {
+		"rifle": _make_gunshot(0.14, 180.0, 55.0, 0.85, 18.0),
+		"shotgun": _make_gunshot(0.32, 130.0, 34.0, 1.0, 8.5),
+		"smg": _make_gunshot(0.085, 290.0, 95.0, 0.72, 26.0),
+		"minigun": _make_gunshot(0.075, 210.0, 70.0, 0.8, 24.0),
+		"rocket": _make_rocket_whoosh(0.45),
+		"thump": _make_thump(0.22),
+		"railgun": _make_railgun(0.38),
+		"explosion": _make_explosion(0.95),
+		"bounce": _make_tone_burst(0.06, 520.0, 310.0, 0.35),
+		"beep": _make_tone_burst(0.07, 1350.0, 1350.0, 0.3),
+		"reload": _make_reload_click(0.18),
+		"pickup": _make_pickup_chime(0.22),
+		"hitmarker": _make_tone_burst(0.045, 1800.0, 900.0, 0.4),
+		"kill": _make_kill_chime(0.26),
+		"empty": _make_tone_burst(0.04, 420.0, 260.0, 0.25),
+	}
+	_cache = generated
 	_initialized = true
-	_cache["rifle"] = _make_gunshot(0.14, 180.0, 55.0, 0.85, 18.0)
-	_cache["shotgun"] = _make_gunshot(0.32, 130.0, 34.0, 1.0, 8.5)
-	_cache["smg"] = _make_gunshot(0.085, 290.0, 95.0, 0.72, 26.0)
-	_cache["minigun"] = _make_gunshot(0.075, 210.0, 70.0, 0.8, 24.0)
-	_cache["rocket"] = _make_rocket_whoosh(0.45)
-	_cache["thump"] = _make_thump(0.22)
-	_cache["railgun"] = _make_railgun(0.38)
-	_cache["explosion"] = _make_explosion(0.95)
-	_cache["bounce"] = _make_tone_burst(0.06, 520.0, 310.0, 0.35)
-	_cache["beep"] = _make_tone_burst(0.07, 1350.0, 1350.0, 0.3)
-	_cache["reload"] = _make_reload_click(0.18)
-	_cache["pickup"] = _make_pickup_chime(0.22)
-	_cache["hitmarker"] = _make_tone_burst(0.045, 1800.0, 900.0, 0.4)
-	_cache["kill"] = _make_kill_chime(0.26)
-	_cache["empty"] = _make_tone_burst(0.04, 420.0, 260.0, 0.25)
 
 static func get_stream(sound_name: String) -> AudioStreamWAV:
 	ensure_loaded()

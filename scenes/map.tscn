@@ -192,6 +192,7 @@ item_name = "guitar"
 multimesh = SubResource("MultiMesh_wakdj")
 script = ExtResource("4_ofbk3")
 texture_albedo = ExtResource("5_81fb1")
+interactive = false
 sgt_radius = 4.2
 sgt_density = 79
 sgt_scale = 4.56
