@@ -1,39 +1,169 @@
-name: "godot-ci export"
-on:
-  pull_request:
-    types: [opened, reopened]
-jobs:
-  # job id, can be anything
-  export_game:
-    # Always use ubuntu-latest for this action
-    runs-on: ubuntu-latest
-    # Add permission for release creation. Can be made narrower according to your needs
-    permissions: write-all
-    # Job name, can be anything
-    name: Export Game
-    steps:
-      # Always include the checkout step so that 
-      # your project is available for Godot to export
-    - name: checkout
-      uses: actions/checkout@v3.3.0
-  
-    - name: export game
-      id: export
-      # Use latest version (see releases for all versions)
-      uses: firebelley/godot-export@v5.2.0
-      with:
-        # Defining all the required inputs
-        godot_executable_download_url: https://downloads.tuxfamily.org/godotengine/4.2/Godot_v4.2-stable_linux.x86_64.zip
-        godot_export_templates_download_url: https://downloads.tuxfamily.org/godotengine/4.2/Godot_v4.2-stable_export_templates.tpz
-        relative_project_path: ./
-        archive_output: true
+name: "Godot Build & Release"
 
-      # This release action has worked well for me. However, you can most likely use any release action of your choosing.
-      # https://github.com/ncipollo/release-action
-    - name: create release
-      uses: ncipollo/release-action@v1.12.0
-      with:
-        token: ${{ secrets.TOKEN }}
-        generateReleaseNotes: true
-        tag: v${{ github.run_number }}
-        artifacts: ${{ steps.export.outputs.archive_directory }}/*
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional Git tag for the release (defaults to v<run_number>)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.8-rc1"
+  # Pre-releases (dev/beta/rc) are hosted on godotengine/godot-builds;
+  # for stable releases you can also use https://github.com/godotengine/godot/releases/download
+  GODOT_RELEASE_URL: "https://github.com/godotengine/godot-builds/releases/download"
+
+jobs:
+  export_game:
+    name: Export Clients & Servers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/bin/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ runner.os }}-${{ env.GODOT_VERSION }}
+
+      - name: Install Godot and export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates"
+
+          GODOT_ZIP="${RUNNER_TEMP}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          TEMPLATES_TPZ="${RUNNER_TEMP}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+
+          curl -fsSL -o "$GODOT_ZIP" \
+            "${GODOT_RELEASE_URL}/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSL -o "$TEMPLATES_TPZ" \
+            "${GODOT_RELEASE_URL}/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+
+          unzip -q "$GODOT_ZIP" -d "${RUNNER_TEMP}/godot_bin"
+          mv "${RUNNER_TEMP}/godot_bin/Godot_v${GODOT_VERSION}_linux.x86_64" "$HOME/.local/bin/godot"
+          chmod +x "$HOME/.local/bin/godot"
+
+          unzip -q "$TEMPLATES_TPZ" -d "${RUNNER_TEMP}/godot_templates"
+          VERSION_DIR="$(tr -d '[:space:]' < "${RUNNER_TEMP}/godot_templates/templates/version.txt")"
+          TARGET_DIR="$HOME/.local/share/godot/export_templates/${VERSION_DIR}"
+          mkdir -p "$TARGET_DIR"
+          mv "${RUNNER_TEMP}/godot_templates/templates/"* "$TARGET_DIR/"
+
+          rm -rf "$GODOT_ZIP" "$TEMPLATES_TPZ" "${RUNNER_TEMP}/godot_bin" "${RUNNER_TEMP}/godot_templates"
+
+      - name: Configure Godot PATH
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.config/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/godot" --version
+
+      - name: Import project assets
+        run: |
+          set -euo pipefail
+          godot --headless --import || echo "Warning: Godot headless import exited non-zero; verifying .godot cache..."
+          test -d .godot
+
+      - name: Export Web Client
+        run: |
+          set -euo pipefail
+          BUILD_DIR="${RUNNER_TEMP}/build/client-web"
+          mkdir -p "$BUILD_DIR"
+          godot --headless --verbose --export-release "Web" "$BUILD_DIR/index.html"
+          test -f "$BUILD_DIR/index.html"
+          ls -la "$BUILD_DIR"
+
+      - name: Export Windows Client
+        run: |
+          set -euo pipefail
+          BUILD_DIR="${RUNNER_TEMP}/build/client-windows"
+          mkdir -p "$BUILD_DIR"
+          godot --headless --verbose --export-release "Windows Desktop" "$BUILD_DIR/brotb.exe"
+          test -f "$BUILD_DIR/brotb.exe"
+          ls -la "$BUILD_DIR"
+
+      - name: Export Linux Server
+        run: |
+          set -euo pipefail
+          BUILD_DIR="${RUNNER_TEMP}/build/server-linux"
+          mkdir -p "$BUILD_DIR"
+          godot --headless --verbose --export-release "Linux Server" "$BUILD_DIR/brotb_server_linux.x86_64"
+          test -f "$BUILD_DIR/brotb_server_linux.x86_64"
+          chmod +x "$BUILD_DIR/brotb_server_linux.x86_64"
+          ls -la "$BUILD_DIR"
+
+      - name: Export Windows Server
+        run: |
+          set -euo pipefail
+          BUILD_DIR="${RUNNER_TEMP}/build/server-windows"
+          mkdir -p "$BUILD_DIR"
+          godot --headless --verbose --export-release "Windows Server" "$BUILD_DIR/brotb_server_win.exe"
+          test -f "$BUILD_DIR/brotb_server_win.exe"
+          ls -la "$BUILD_DIR"
+
+      - name: Package release archives
+        run: |
+          set -euo pipefail
+          DIST_DIR="${RUNNER_TEMP}/dist"
+          mkdir -p "$DIST_DIR"
+
+          (cd "${RUNNER_TEMP}/build/client-web" && zip -r "$DIST_DIR/brotb-client-web.zip" .)
+          (cd "${RUNNER_TEMP}/build/client-windows" && zip -r "$DIST_DIR/brotb-client-windows.zip" .)
+          tar -czf "$DIST_DIR/brotb-server-linux.tar.gz" -C "${RUNNER_TEMP}/build/server-linux" .
+          (cd "${RUNNER_TEMP}/build/server-windows" && zip -r "$DIST_DIR/brotb-server-windows.zip" .)
+
+          ls -lh "$DIST_DIR"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: brotb-builds
+          path: ${{ runner.temp }}/dist/*
+
+      - name: Determine release tag
+        id: release_tag
+        if: github.event_name != 'pull_request'
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+          elif [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="v${GITHUB_RUN_NUMBER}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          tag_name: ${{ steps.release_tag.outputs.tag }}
+          name: ${{ steps.release_tag.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            ${{ runner.temp }}/dist/brotb-client-web.zip
+            ${{ runner.temp }}/dist/brotb-client-windows.zip
+            ${{ runner.temp }}/dist/brotb-server-linux.tar.gz
+            ${{ runner.temp }}/dist/brotb-server-windows.zip
