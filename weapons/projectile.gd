@@ -307,7 +307,10 @@ func _physics_process(delta: float) -> void:
 	if _elapsed < 0.14:
 		var shooter := Game.get_player(shooter_id)
 		if shooter and is_instance_valid(shooter):
-			query.exclude = [shooter.get_rid()]
+			var ex: Array[RID] = [shooter.get_rid()]
+			if shooter.in_vehicle and shooter.current_vehicle != null and is_instance_valid(shooter.current_vehicle):
+				ex.append(shooter.current_vehicle.get_rid())
+			query.exclude = ex
 
 	var hit := space.intersect_ray(query)
 	if not hit.is_empty():
@@ -316,7 +319,7 @@ func _physics_process(delta: float) -> void:
 		var normal: Vector3 = hit["normal"]
 		global_position = hit_pos + normal * 0.12
 
-		var hit_actor := (collider is Player) or (collider is ExplosiveBarrel)
+		var hit_actor := (collider is Player) or (collider is ExplosiveBarrel) or (collider is Vehicle)
 		var is_direct_detonate := kind == Kind.ROCKET or kind == Kind.MICRO_ROCKET or kind == Kind.PLASMA_BOLT or kind == Kind.FLAME
 		if explode_on_body and (is_direct_detonate or hit_actor):
 			detonate()

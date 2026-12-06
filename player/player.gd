@@ -37,6 +37,8 @@ var last_hit: int = 0
 var last_weapon_hit: String = "Gun"
 var respawn_timer: float = 0.0
 var knockback_vel: Vector3 = Vector3.ZERO
+var current_vehicle: Vehicle = null
+var in_vehicle: bool = false
 
 # Local weapon & grenade inventory (keyed by WeaponDB.WeaponId / GrenadeId)
 var owned_weapons: Dictionary = {}
@@ -243,7 +245,61 @@ func launch(launch_vel: Vector3) -> void:
 	velocity.x = launch_vel.x
 	velocity.z = launch_vel.z
 
+func _exit_tree() -> void:
+	if current_vehicle != null and is_instance_valid(current_vehicle) and current_vehicle.driver_id == peer_id:
+		current_vehicle.set_driver(0)
+
+func attach_to_vehicle(v: Vehicle) -> void:
+	if v == null or not is_instance_valid(v):
+		return
+	current_vehicle = v
+	in_vehicle = true
+	spawning = false
+	is_reloading = false
+	reload_time_left = 0.0
+	velocity = Vector3.ZERO
+	knockback_vel = Vector3.ZERO
+	if has_node("CollisionShape3D"):
+		$CollisionShape3D.set_deferred("disabled", true)
+	if weapon_mount != null:
+		weapon_mount.visible = false
+	var hide_body: bool = bool(v.spec.get("hide_driver", false))
+	if has_node("MeshInstance3D"):
+		$MeshInstance3D.visible = not hide_body
+	if has_node("Visor"):
+		$Visor.visible = not hide_body
+	global_position = v.get_seat_global_position()
+	sync_pos = global_position
+	if _is_locally_controlled_human():
+		rotation.y = v.rotation.y
+		var pc := get_node_or_null("PlayerController")
+		if pc != null and pc.has_method("on_entered_vehicle"):
+			pc.on_entered_vehicle(v)
+
+func detach_from_vehicle(exit_pos: Vector3, exit_vel: Vector3 = Vector3.ZERO) -> void:
+	var prev_v := current_vehicle
+	current_vehicle = null
+	in_vehicle = false
+	if has_node("CollisionShape3D"):
+		$CollisionShape3D.set_deferred("disabled", false)
+	if has_node("MeshInstance3D"):
+		$MeshInstance3D.visible = true
+	if has_node("Visor"):
+		$Visor.visible = true
+	global_position = exit_pos
+	sync_pos = exit_pos
+	velocity = exit_vel
+	knockback_vel = Vector3(exit_vel.x, 0.0, exit_vel.z)
+	if _is_locally_controlled_human():
+		var pc := get_node_or_null("PlayerController")
+		if pc != null and pc.has_method("on_exited_vehicle"):
+			pc.on_exited_vehicle(prev_v)
+
 func respawn_full() -> void:
+	if in_vehicle:
+		if current_vehicle != null and is_instance_valid(current_vehicle) and current_vehicle.driver_id == peer_id:
+			current_vehicle.set_driver(0)
+		detach_from_vehicle(global_position)
 	score = 0
 	health = Game.max_health
 	dead = false
@@ -257,6 +313,33 @@ func respawn_full() -> void:
 	_rebuild_held_weapon()
 
 func _physics_process(delta: float) -> void:
+	if in_vehicle:
+		if current_vehicle == null or not is_instance_valid(current_vehicle) or current_vehicle.destroyed:
+			detach_from_vehicle(global_position + Vector3.UP * 1.4)
+		else:
+			$ChuteVisual.visible = false
+			if weapon_mount:
+				weapon_mount.visible = false
+			var hide_body: bool = bool(current_vehicle.spec.get("hide_driver", false))
+			if not _is_locally_controlled_human():
+				if has_node("MeshInstance3D"):
+					$MeshInstance3D.visible = not hide_body
+				if has_node("Visor"):
+					$Visor.visible = not hide_body
+				rotation.y = current_vehicle.rotation.y
+			global_position = current_vehicle.get_seat_global_position()
+			sync_pos = global_position
+			sync_rot = rotation_degrees
+			scale = Vector3.ONE
+			if health <= 0.0 and not dead and can_local_simulate():
+				var vid := current_vehicle.vehicle_id
+				Game.request_exit_vehicle.rpc(vid, peer_id)
+				dead = true
+				respawn_timer = 2.6
+				var killer_id := last_hit if last_hit != 0 else peer_id
+				Game.die.rpc(peer_id, killer_id, last_weapon_hit)
+			return
+
 	$ChuteVisual.visible = spawning
 	if weapon_mount:
 		weapon_mount.visible = not dead

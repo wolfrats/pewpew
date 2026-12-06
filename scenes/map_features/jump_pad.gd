@@ -58,11 +58,11 @@ func _ready() -> void:
 	_ensure_shared()
 	_pulse_time = randf_range(0.0, TAU)
 
-	# Trigger area detects Players (layer 2)
+	# Trigger area detects Players (layer 2) and Vehicles (layer 5 / bit 16)
 	var area := Area3D.new()
 	area.name = "TriggerArea"
 	area.collision_layer = 0
-	area.collision_mask = 2
+	area.collision_mask = 2 | 16
 	area.monitoring = true
 	area.monitorable = false
 	var shape := CylinderShape3D.new()
@@ -149,6 +149,21 @@ func _physics_process(delta: float) -> void:
 		_arrow.position.y = 1.25 + sin(_pulse_time * 1.3) * 0.25
 
 func _on_body_entered(body: Node) -> void:
+	if body is Vehicle:
+		var v: Vehicle = body
+		if v.destroyed:
+			return
+		var vid := v.get_instance_id()
+		if _cooldowns.has(vid):
+			return
+		_cooldowns[vid] = cooldown_per_body
+		if v.can_local_simulate():
+			v.launch(launch_velocity)
+		if DisplayServer.get_name() != "headless":
+			SoundFX.play_3d(get_parent(), "jump_pad", global_position + Vector3.UP * 0.5, -1.0, 0.06, 110.0)
+			ShooterVFX.spawn_impact_sparks(get_parent(), global_position + Vector3.UP * 0.5, Vector3.UP, accent_color, 10)
+		return
+
 	if not (body is Player):
 		return
 	var p: Player = body

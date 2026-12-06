@@ -5,7 +5,7 @@ signal player_died(dead_id, killer_id, weapon_name)
 signal player_hurt(hit_id, from_id, damage, is_crit)
 signal hit_confirmed(shooter_id, target_id, damage, is_crit, killed)
 
-const IP_ADDRESS: String = "ca.johnwesthoff.com"
+const IP_ADDRESS: String = "izumi"#"ca.johnwesthoff.com"
 const MAP_SCENE_PATH: String = "res://scenes/map.tscn"
 const TERRAIN_DATA_DIR: String = "res://terrain_data"
 const ITEM_SCENE_PATH: String = "res://scenes/items/item.tscn"
@@ -44,6 +44,7 @@ var main: Node = null
 var globalstate: GlobalState = null
 var players: Node = null
 var pickup_key: String = "E"
+var vehicle_key: String = "F"
 
 var menu: Control = null
 var map: Node = null
@@ -97,6 +98,8 @@ func _ready() -> void:
 	SoundFX.preload_async()
 	if InputMap.has_action(&"pick_up") and InputMap.action_get_events(&"pick_up").size() > 0:
 		pickup_key = InputMap.action_get_events(&"pick_up")[0].as_text().replace(" (Physical)", "")
+	if InputMap.has_action(&"enter_vehicle") and InputMap.action_get_events(&"enter_vehicle").size() > 0:
+		vehicle_key = InputMap.action_get_events(&"enter_vehicle")[0].as_text().replace(" (Physical)", "")
 
 	main = get_tree().root.get_node_or_null("Main")
 	if main == null or main is AudioStreamPlayer:
@@ -340,6 +343,8 @@ func _ensure_input_actions() -> void:
 		&"cycle_grenade": [KEY_Q],
 		&"sprint": [KEY_SHIFT],
 		&"toggle_camera": [KEY_V],
+		&"enter_vehicle": [KEY_F],
+		&"vehicle_descend": [KEY_C, KEY_CTRL],
 		&"weapon_1": [KEY_1],
 		&"weapon_2": [KEY_2],
 		&"weapon_3": [KEY_3],
@@ -652,6 +657,70 @@ func _populate_chaotic_arena() -> void:
 			barrels_node.add_child(barrel)
 			barrel.global_position = bpos
 
+	# Spawn arena vehicle fleet!
+	var vehicles_node := Node3D.new()
+	vehicles_node.name = "Vehicles"
+	map.add_child(vehicles_node)
+	_spawn_map_vehicles(vehicles_node)
+
+func _spawn_map_vehicles(vehicles_node: Node) -> void:
+	var specs: Array = []
+	match active_map_id:
+		"citadel_valley":
+			specs = [
+				{"type": VehicleDB.VehicleType.BUGGY, "pos": Vector3(248.0, 0.0, -106.0), "yaw": -0.5, "terrain": true},
+				{"type": VehicleDB.VehicleType.BUGGY, "pos": Vector3(318.0, 0.0, -172.0), "yaw": 2.6, "terrain": true},
+				{"type": VehicleDB.VehicleType.HOVERBIKE, "pos": Vector3(232.0, 0.0, -162.0), "yaw": -1.2, "terrain": true},
+				{"type": VehicleDB.VehicleType.HOVERBIKE, "pos": Vector3(324.0, 0.0, -108.0), "yaw": 1.8, "terrain": true},
+				{"type": VehicleDB.VehicleType.TANK, "pos": Vector3(266.0, 0.0, -186.0), "yaw": 3.0, "terrain": true},
+				{"type": VehicleDB.VehicleType.TANK, "pos": Vector3(294.0, 0.0, -92.0), "yaw": 0.1, "terrain": true},
+				{"type": VehicleDB.VehicleType.VTOL, "pos": Vector3(226.0, 0.0, -124.0), "yaw": -1.5, "terrain": true},
+				{"type": VehicleDB.VehicleType.VTOL, "pos": Vector3(336.0, 0.0, -166.0), "yaw": 1.5, "terrain": true},
+			]
+		"sunspire_canyon":
+			specs = [
+				{"type": VehicleDB.VehicleType.BUGGY, "pos": Vector3(46.0, 0.4, 46.0), "yaw": 0.78, "terrain": false},
+				{"type": VehicleDB.VehicleType.BUGGY, "pos": Vector3(-46.0, 0.4, -46.0), "yaw": -2.35, "terrain": false},
+				{"type": VehicleDB.VehicleType.HOVERBIKE, "pos": Vector3(-46.0, 0.8, 46.0), "yaw": -0.78, "terrain": false},
+				{"type": VehicleDB.VehicleType.HOVERBIKE, "pos": Vector3(46.0, 0.8, -46.0), "yaw": 2.35, "terrain": false},
+				{"type": VehicleDB.VehicleType.TANK, "pos": Vector3(56.0, 0.4, -18.0), "yaw": 1.4, "terrain": false},
+				{"type": VehicleDB.VehicleType.TANK, "pos": Vector3(-56.0, 0.4, 18.0), "yaw": -1.7, "terrain": false},
+				{"type": VehicleDB.VehicleType.VTOL, "pos": Vector3(-18.0, 0.4, -56.0), "yaw": 3.1, "terrain": false},
+				{"type": VehicleDB.VehicleType.VTOL, "pos": Vector3(18.0, 0.4, 56.0), "yaw": 0.0, "terrain": false},
+			]
+		"neon_skyport":
+			specs = [
+				{"type": VehicleDB.VehicleType.VTOL, "pos": Vector3(0.0, 0.4, 15.0), "yaw": 0.0, "terrain": false},
+				{"type": VehicleDB.VehicleType.VTOL, "pos": Vector3(0.0, 2.4, 74.0), "yaw": 0.0, "terrain": false},
+				{"type": VehicleDB.VehicleType.HOVERBIKE, "pos": Vector3(15.0, 0.8, -15.0), "yaw": 2.35, "terrain": false},
+				{"type": VehicleDB.VehicleType.HOVERBIKE, "pos": Vector3(0.0, 4.8, -66.0), "yaw": 3.14, "terrain": false},
+				{"type": VehicleDB.VehicleType.HOVERBIKE, "pos": Vector3(-68.0, 3.8, 0.0), "yaw": -1.57, "terrain": false},
+				{"type": VehicleDB.VehicleType.BUGGY, "pos": Vector3(-14.0, 0.4, 14.0), "yaw": -0.78, "terrain": false},
+			]
+		"magma_foundry":
+			specs = [
+				{"type": VehicleDB.VehicleType.VTOL, "pos": Vector3(0.0, 5.4, -64.0), "yaw": 3.14, "terrain": false},
+				{"type": VehicleDB.VehicleType.VTOL, "pos": Vector3(0.0, 3.4, 66.0), "yaw": 0.0, "terrain": false},
+				{"type": VehicleDB.VehicleType.HOVERBIKE, "pos": Vector3(-15.0, 0.8, 13.0), "yaw": -0.78, "terrain": false},
+				{"type": VehicleDB.VehicleType.HOVERBIKE, "pos": Vector3(15.0, 0.8, -13.0), "yaw": 2.35, "terrain": false},
+				{"type": VehicleDB.VehicleType.BUGGY, "pos": Vector3(-70.0, 3.4, 8.0), "yaw": -1.57, "terrain": false},
+				{"type": VehicleDB.VehicleType.TANK, "pos": Vector3(-70.0, 3.4, -8.0), "yaw": -1.57, "terrain": false},
+			]
+		_:
+			specs = [
+				{"type": VehicleDB.VehicleType.BUGGY, "pos": arena_center + Vector3(22.0, 0.0, 0.0), "yaw": 0.0, "terrain": true},
+				{"type": VehicleDB.VehicleType.HOVERBIKE, "pos": arena_center + Vector3(-22.0, 0.0, 0.0), "yaw": 0.0, "terrain": true},
+			]
+
+	for i in range(specs.size()):
+		var s: Dictionary = specs[i]
+		var pos: Vector3 = s["pos"]
+		if s.get("terrain", false):
+			pos.y = get_terrain_height(pos) + (0.9 if s["type"] == VehicleDB.VehicleType.HOVERBIKE else 0.45)
+		var v := Vehicle.new()
+		v.setup(i + 1, int(s["type"]), pos, float(s["yaw"]))
+		vehicles_node.add_child(v)
+
 func _spawn_arena_pickup(items_node: Node, item_scene: PackedScene, pickup_type: String, wid: int, pos: Vector3) -> void:
 	var item: Item = item_scene.instantiate()
 	item.pickup_type = pickup_type
@@ -714,6 +783,101 @@ func get_player(pid: int) -> Player:
 	if players == null:
 		return null
 	return players.get_node_or_null(str(pid))
+
+func get_vehicle(vid: int) -> Vehicle:
+	if map == null:
+		return null
+	return map.get_node_or_null("Vehicles/Vehicle_%d" % vid) as Vehicle
+
+@rpc("call_local", "any_peer", "reliable")
+func request_enter_vehicle(vid: int, explicit_player_id: int = 0) -> void:
+	if not (multiplayer.is_server() or is_offline_solo):
+		return
+	var v := get_vehicle(vid)
+	if v == null or v.destroyed or v.is_occupied():
+		return
+	var pid := explicit_player_id
+	if pid == 0:
+		pid = multiplayer.get_remote_sender_id()
+		if pid == 0:
+			pid = multiplayer.get_unique_id()
+	var p := get_player(pid)
+	if p == null or p.dead or p.spawning or p.in_vehicle:
+		return
+	if p.global_position.distance_squared_to(v.global_position) > 20.0 * 20.0:
+		return
+	_apply_enter_vehicle_rpc.rpc(vid, pid)
+
+@rpc("call_local", "any_peer", "reliable")
+func _apply_enter_vehicle_rpc(vid: int, pid: int) -> void:
+	var v := get_vehicle(vid)
+	var p := get_player(pid)
+	if v == null or p == null or v.destroyed:
+		return
+	v.set_driver(pid)
+	p.attach_to_vehicle(v)
+	if map != null and DisplayServer.get_name() != "headless":
+		SoundFX.play_3d(map, "vehicle_enter", v.global_position, -2.0, 0.06, 90.0)
+
+@rpc("call_local", "any_peer", "reliable")
+func request_exit_vehicle(vid: int, explicit_player_id: int = 0) -> void:
+	if not (multiplayer.is_server() or is_offline_solo):
+		return
+	var v := get_vehicle(vid)
+	var pid := explicit_player_id
+	if pid == 0:
+		pid = multiplayer.get_remote_sender_id()
+		if pid == 0:
+			pid = multiplayer.get_unique_id()
+	if v == null or v.driver_id != pid:
+		return
+	var exit_pos := v.get_safe_exit_position()
+	var exit_vel := Vector3(v.velocity.x * 0.45, maxf(v.velocity.y * 0.3, 4.5), v.velocity.z * 0.45)
+	_apply_exit_vehicle_rpc.rpc(vid, pid, exit_pos, exit_vel)
+
+@rpc("call_local", "any_peer", "reliable")
+func _apply_exit_vehicle_rpc(vid: int, pid: int, exit_pos: Vector3, exit_vel: Vector3) -> void:
+	var v := get_vehicle(vid)
+	var p := get_player(pid)
+	if v != null and v.driver_id == pid:
+		v.set_driver(0)
+	if p != null and p.in_vehicle:
+		p.detach_from_vehicle(exit_pos, exit_vel)
+	if map != null and DisplayServer.get_name() != "headless":
+		SoundFX.play_3d(map, "vehicle_exit", exit_pos, -3.0, 0.06, 80.0)
+
+@rpc("call_local", "any_peer", "reliable")
+func damage_vehicle(vid: int, damage: float, from_id: int, weapon_name: String = "Gun") -> void:
+	var v := get_vehicle(vid)
+	if v == null or v.destroyed:
+		return
+	var prev_driver := v.driver_id
+	var will_destroy := (v.hp - damage) <= 0.0
+	v.apply_damage(damage, from_id, weapon_name)
+	if map != null and from_id == multiplayer.get_unique_id() and prev_driver != from_id:
+		ShooterVFX.spawn_damage_number(map, v.global_position + Vector3.UP * 2.4, damage, will_destroy, "DESTROYED! " if will_destroy else "")
+		hit_confirmed.emit(from_id, -9999 - vid, damage, will_destroy, will_destroy)
+
+@rpc("call_local", "any_peer", "reliable")
+func respawn_vehicle_rpc(vid: int) -> void:
+	var v := get_vehicle(vid)
+	if v != null:
+		v.respawn_vehicle()
+
+@rpc("call_remote", "any_peer", "unreliable")
+func sync_vehicle_state(vid: int, pos: Vector3, yaw: float, vel: Vector3, tyaw: float, tpitch: float, boosting: bool, new_hp: float) -> void:
+	var v := get_vehicle(vid)
+	if v != null:
+		v.apply_remote_state(pos, yaw, vel, tyaw, tpitch, boosting, new_hp)
+
+@rpc("call_local", "any_peer", "unreliable")
+func broadcast_vehicle_shot(shooter_id: int, muzzle_pos: Vector3, hit_pos: Vector3, hit_normal: Vector3, tracer_color: Color, sound_name: String) -> void:
+	if map == null:
+		return
+	ShooterVFX.spawn_muzzle_flash(map, muzzle_pos, tracer_color, 1.45)
+	ShooterVFX.spawn_tracer(map, muzzle_pos, hit_pos, tracer_color, 0.048, 0.09)
+	ShooterVFX.spawn_impact_sparks(map, hit_pos, hit_normal, tracer_color, 4)
+	SoundFX.play_3d(map, sound_name, muzzle_pos, -1.0 if shooter_id == multiplayer.get_unique_id() else -4.0, 0.08, 190.0)
 
 @rpc("call_local", "any_peer", "reliable")
 func pickup(item_id: int, explicit_picker_id: int = 0) -> void:
@@ -809,6 +973,15 @@ func apply_chain_lightning(origin_pos: Vector3, primary_target: Node, shooter_id
 					best_node = barrel
 					best_pos = bpos
 
+		for veh in get_tree().get_nodes_in_group("vehicles"):
+			if veh is Vehicle and not veh.destroyed and veh.driver_id != shooter_id and not hit_nodes.has(veh):
+				var vpos: Vector3 = veh.global_position + Vector3.UP * 1.1
+				var d2 := cur_pos.distance_squared_to(vpos)
+				if d2 < best_d2:
+					best_d2 = d2
+					best_node = veh
+					best_pos = vpos
+
 		if best_node == null:
 			break
 
@@ -821,6 +994,8 @@ func apply_chain_lightning(origin_pos: Vector3, primary_target: Node, shooter_id
 			apply_knockback_rpc.rpc(target_p.peer_id, (kb_dir + Vector3.UP * 0.2).normalized() * knockback)
 		elif best_node is ExplosiveBarrel:
 			(best_node as ExplosiveBarrel).take_damage(chain_damage, shooter_id)
+		elif best_node is Vehicle:
+			damage_vehicle.rpc((best_node as Vehicle).vehicle_id, chain_damage, shooter_id, weapon_label)
 		cur_pos = best_pos
 
 	return chain_points
@@ -860,7 +1035,7 @@ func apply_explosion_damage(pos: Vector3, radius: float, max_damage: float, max_
 			if not (node is Player):
 				continue
 			var p: Player = node
-			if p.dead or p.spawning:
+			if p.dead or p.spawning or p.in_vehicle:
 				continue
 			var center := p.global_position + Vector3.UP * 0.5
 			var dist := center.distance_to(pos)
@@ -889,6 +1064,20 @@ func apply_explosion_damage(pos: Vector3, radius: float, max_damage: float, max_
 			if bdist <= radius * 1.15:
 				barrel.take_damage(max_damage, shooter_id)
 
+	# Damage & push nearby vehicles!
+	for veh in get_tree().get_nodes_in_group("vehicles"):
+		if veh is Vehicle and not veh.destroyed:
+			var vcenter: Vector3 = veh.global_position + Vector3.UP * 1.1
+			var vdist := vcenter.distance_to(pos)
+			if vdist <= radius * 1.25:
+				var falloff := clampf(1.0 - (vdist / (radius * 1.25)) * 0.72, 0.25, 1.0)
+				var vdmg := max_damage * falloff * (0.4 if veh.driver_id == shooter_id else 1.0)
+				if vdmg > 0.5:
+					damage_vehicle.rpc(veh.vehicle_id, vdmg, shooter_id, weapon_label)
+				var push_dir := (vcenter - pos)
+				push_dir = Vector3.UP if push_dir.length() < 0.25 else (push_dir.normalized() + Vector3.UP * 0.45).normalized()
+				veh.add_impulse(push_dir * (max_knockback * falloff))
+
 @rpc("call_local", "any_peer", "unreliable")
 func apply_knockback_rpc(id: int, impulse: Vector3) -> void:
 	var p := get_player(id)
@@ -905,6 +1094,9 @@ func reset() -> void:
 		for i in map.get_node("Items").get_children():
 			if i is Item:
 				i.reset()
+	for veh in get_tree().get_nodes_in_group("vehicles"):
+		if veh is Vehicle:
+			veh.respawn_vehicle()
 	br_kill_count = 0
 
 @rpc("call_local", "any_peer", "reliable")

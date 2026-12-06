@@ -53,6 +53,14 @@ static func _generate_all_streams() -> void:
 		"kill": _make_kill_chime(0.26),
 		"empty": _make_tone_burst(0.04, 420.0, 260.0, 0.25),
 		"jump_pad": _make_jump_pad(0.32),
+		"vehicle_enter": _make_vehicle_enter(0.28),
+		"vehicle_exit": _make_tone_burst(0.14, 340.0, 140.0, 0.35),
+		"tank_cannon": _make_tank_cannon(0.68),
+		"autocannon": _make_gunshot(0.16, 150.0, 42.0, 0.92, 13.5),
+		"vehicle_boost": _make_vehicle_boost(0.36),
+		"vehicle_ram": _make_vehicle_ram(0.30),
+		"engine_hum": _make_engine_loop(60.0, 0.50, false),
+		"hover_hum": _make_engine_loop(110.0, 0.50, true),
 	}
 	_cache = generated
 	_initialized = true
@@ -117,6 +125,13 @@ static func _build_wav(samples: PackedFloat32Array) -> AudioStreamWAV:
 	wav.mix_rate = SAMPLE_RATE
 	wav.stereo = false
 	wav.data = bytes
+	return wav
+
+static func _build_loop_wav(samples: PackedFloat32Array) -> AudioStreamWAV:
+	var wav := _build_wav(samples)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = samples.size()
 	return wav
 
 static func _make_gunshot(duration: float, f_start: float, f_end: float, noise_amt: float, decay: float) -> AudioStreamWAV:
@@ -388,3 +403,91 @@ static func _make_jump_pad(duration: float) -> AudioStreamWAV:
 		var sample := (sin(phase) * 0.65 + sin(sub_phase) * 0.45) * env
 		buf[i] = clampf(sample * 0.85, -1.0, 1.0)
 	return _build_wav(buf)
+
+static func _make_vehicle_enter(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var phase := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var latch := exp(-absf(t - 0.03) * 95.0) * sin(t * TAU * 420.0) * 0.65
+		var freq := lerpf(65.0, 145.0, pow(u, 0.7))
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var purr := (sin(phase) * 0.6 + sin(phase * 2.0) * 0.35) * sin(minf(u * 2.5, 1.0) * PI * 0.5) * (1.0 - u * 0.6)
+		buf[i] = clampf((latch + purr) * 0.8, -1.0, 1.0)
+	return _build_wav(buf)
+
+static func _make_tank_cannon(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 120120
+	var lp1 := 0.0
+	var lp2 := 0.0
+	var phase := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		phase += TAU * lerpf(115.0, 28.0, clampf(u * 2.0, 0.0, 1.0)) / float(SAMPLE_RATE)
+		var w := rng.randf_range(-1.0, 1.0)
+		lp1 = lerpf(lp1, w, 0.12)
+		lp2 = lerpf(lp2, w, 0.45)
+		var sample := sin(phase) * 1.15 * exp(-t * 5.2) + lp1 * 1.25 * exp(-t * 4.0) + lp2 * 0.85 * exp(-t * 18.0)
+		buf[i] = clampf(tanh(sample * 1.8), -1.0, 1.0) * 0.94
+	return _build_wav(buf)
+
+static func _make_vehicle_boost(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 80057
+	var lp := 0.0
+	var phase := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var env := sin(minf(u * 4.5, 1.0) * PI * 0.5) * exp(-t * 3.8)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.24)
+		phase += TAU * lerpf(180.0, 520.0, pow(u, 0.6)) / float(SAMPLE_RATE)
+		var sample := (lp * 0.95 + sin(phase) * 0.45) * env
+		buf[i] = clampf(tanh(sample * 1.5), -1.0, 1.0) * 0.85
+	return _build_wav(buf)
+
+static func _make_vehicle_ram(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7474
+	var lp := 0.0
+	var phase := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var env := exp(-t * 11.5)
+		phase += TAU * lerpf(160.0, 42.0, clampf(t * 6.0, 0.0, 1.0)) / float(SAMPLE_RATE)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.35)
+		var crunch := (sin(phase) * 0.8 + lp * 0.95) * env
+		buf[i] = clampf(tanh(crunch * 2.0), -1.0, 1.0) * 0.9
+	return _build_wav(buf)
+
+static func _make_engine_loop(base_freq: float, duration: float, is_hover: bool) -> AudioStreamWAV:
+	# Choose exact integer cycles so loop wraps cleanly with zero click
+	var cycles := maxi(int(round(base_freq * duration)), 1)
+	var exact_freq := float(cycles) / duration
+	var n := int(round(duration * SAMPLE_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var p := TAU * exact_freq * t
+		var s := 0.0
+		if is_hover:
+			s = sin(p) * 0.45 + sin(p * 2.0) * 0.25 + sin(p * 3.0) * 0.14 + sin(p * 0.5) * 0.20
+		else:
+			s = sin(p) * 0.52 + sin(p * 2.0) * 0.34 + sin(p * 3.0) * 0.22 + sin(p * 4.0) * 0.12
+		buf[i] = clampf(tanh(s * 1.2) * 0.38, -1.0, 1.0)
+	return _build_loop_wav(buf)

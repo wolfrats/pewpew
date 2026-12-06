@@ -65,6 +65,10 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player):
 		return
 
+	if player.in_vehicle and player.current_vehicle != null and is_instance_valid(player.current_vehicle):
+		_process_vehicle_ai(delta)
+		return
+
 	var do_jump := false
 	jump_timer -= delta
 	if jump_timer <= 0.0:
@@ -132,11 +136,122 @@ func _has_line_of_sight(enemy: Player) -> bool:
 	var to_p := enemy.global_position + Vector3.UP * 0.6
 	var q := PhysicsRayQueryParameters3D.create(from_p, to_p)
 	q.collision_mask = 1 | 2
-	q.exclude = [player.get_rid()]
+	var ex: Array[RID] = [player.get_rid()]
+	if player.in_vehicle and player.current_vehicle != null and is_instance_valid(player.current_vehicle):
+		ex.append(player.current_vehicle.get_rid())
+	q.exclude = ex
 	var hit := space.intersect_ray(q)
 	if hit.is_empty():
 		return true
-	return hit["collider"] == enemy
+	if hit["collider"] == enemy:
+		return true
+	if enemy.in_vehicle and hit["collider"] == enemy.current_vehicle:
+		return true
+	return false
+
+func _count_ai_drivers() -> int:
+	var count := 0
+	for node in get_tree().get_nodes_in_group("vehicles"):
+		if node is Vehicle and not node.destroyed and node.driver_id < 0:
+			count += 1
+	return count
+
+func _try_board_nearby_vehicle() -> void:
+	if player.dead or player.spawning or player.in_vehicle:
+		return
+	if _count_ai_drivers() >= 2:
+		return
+	var open_ground_map := Game.active_map_id == "citadel_valley" or Game.active_map_id == "sunspire_canyon"
+	var best: Vehicle = null
+	var best_d2 := 16.0 * 16.0
+	for node in get_tree().get_nodes_in_group("vehicles"):
+		if not (node is Vehicle):
+			continue
+		var v: Vehicle = node
+		if v.destroyed or v.is_occupied():
+			continue
+		if not open_ground_map and v.vehicle_type != VehicleDB.VehicleType.VTOL:
+			continue
+		var d2 := player.global_position.distance_squared_to(v.global_position)
+		if d2 < best_d2:
+			best_d2 = d2
+			best = v
+	if best != null:
+		Game.request_enter_vehicle.rpc(best.vehicle_id, player.peer_id)
+
+func _has_ground_ahead(v: Vehicle) -> bool:
+	if v.vehicle_type == VehicleDB.VehicleType.VTOL:
+		return true
+	var space := get_world_3d().direct_space_state
+	var probe_origin := v.global_position - v.global_transform.basis.z * 8.5 + Vector3.UP * 3.0
+	var q := PhysicsRayQueryParameters3D.create(probe_origin, probe_origin - Vector3.UP * 14.0)
+	q.collision_mask = 1
+	q.exclude = [v.get_rid()]
+	return not space.intersect_ray(q).is_empty()
+
+func _process_vehicle_ai(delta: float) -> void:
+	var v: Vehicle = player.current_vehicle
+	if player.dead or v.destroyed:
+		return
+	# Bail out before the vehicle explodes!
+	if v.hp < v.max_hp * 0.22:
+		Game.request_exit_vehicle.rpc(v.vehicle_id, player.peer_id)
+		return
+
+	var enemy := Game.get_player(target_id) if target_id != 0 else null
+	if enemy == null or not is_instance_valid(enemy) or enemy.dead or enemy.spawning:
+		target_id = 0
+		enemy = null
+
+	var steer_target := Game.arena_center
+	if enemy != null:
+		steer_target = enemy.global_position
+		var aim_pos := enemy.global_position + Vector3(randf_range(-0.8, 0.8), 0.6, randf_range(-0.8, 0.8))
+		v.input_aim_point = aim_pos
+		v.has_aim_point = true
+		var dist := v.global_position.distance_to(enemy.global_position)
+		if dist <= FIRE_RANGE * 1.1 and _has_line_of_sight(enemy):
+			v.try_fire_primary(aim_pos, player.peer_id, true)
+			if v.has_secondary_weapon() and dist < 85.0:
+				v.try_fire_secondary(aim_pos, player.peer_id, true)
+	else:
+		v.has_aim_point = false
+		if not Game.map_ai_waypoints.is_empty():
+			var wp_idx := posmod(absi(player.peer_id) + int(Time.get_ticks_msec() / 5000), Game.map_ai_waypoints.size())
+			steer_target = Game.map_ai_waypoints[wp_idx]
+
+	var to_target := steer_target - v.global_position
+	var flat_to := Vector3(to_target.x, 0.0, to_target.z)
+	var desired_yaw := atan2(-flat_to.x, -flat_to.z) if flat_to.length_squared() > 1.0 else v.rotation.y
+	var yaw_diff := wrapf(desired_yaw - v.rotation.y, -PI, PI)
+
+	if v.vehicle_type == VehicleDB.VehicleType.VTOL:
+		v.input_camera_yaw = desired_yaw
+		var dist_xz := flat_to.length()
+		v.input_throttle = 0.85 if dist_xz > 36.0 else (-0.35 if dist_xz < 18.0 else 0.15)
+		v.input_steer = strafe_sign * 0.65
+		var target_alt := Game.get_terrain_height(v.global_position) + 22.0
+		if enemy != null:
+			target_alt = maxf(target_alt, enemy.global_position.y + 12.0)
+		v.input_space = v.global_position.y < target_alt - 2.0
+		v.input_descend = v.global_position.y > target_alt + 4.0
+		v.input_boost = dist_xz > 65.0 and v.boost > 35.0
+	else:
+		var safe_ahead := _has_ground_ahead(v)
+		if not safe_ahead:
+			v.input_throttle = -0.8
+			v.input_steer = strafe_sign
+			v.input_boost = false
+		else:
+			v.input_steer = clampf(-yaw_diff * 1.4, -1.0, 1.0)
+			var dist_xz := flat_to.length()
+			var ideal := 28.0 if v.vehicle_type == VehicleDB.VehicleType.TANK else 16.0
+			v.input_throttle = 0.9 if dist_xz > ideal else 0.35
+			v.input_boost = dist_xz > 55.0 and absf(yaw_diff) < 0.4 and v.boost > 40.0
+		v.input_space = false
+		v.input_descend = false
+	# Keep player facing synced for compass/sync_rot
+	player.rotation.y = lerp_angle(player.rotation.y, desired_yaw, minf(delta * 5.0, 1.0))
 
 func _fire_bot_weapon(enemy: Player) -> void:
 	var wid := player.equipped_weapon
@@ -212,9 +327,11 @@ func _fire_bot_weapon(enemy: Player) -> void:
 					col.hurt(spec["damage"] * 0.52, player.peer_id, spec["name"], false)
 				elif col is ExplosiveBarrel:
 					col.take_damage(spec["damage"], player.peer_id)
+				elif col is Vehicle and not col.destroyed:
+					Game.damage_vehicle.rpc(col.vehicle_id, spec["damage"] * 0.65, player.peer_id, spec["name"])
 				if proj_type == WeaponDB.ProjectileType.RAIL_BEAM:
 					Game.apply_explosion_damage(hp, spec["blast_radius"], spec["damage"] * 0.45, spec["knockback"], player.peer_id, spec["name"])
-				elif proj_type == WeaponDB.ProjectileType.LIGHTNING_ARC and (col is Player or col is ExplosiveBarrel):
+				elif proj_type == WeaponDB.ProjectileType.LIGHTNING_ARC and (col is Player or col is ExplosiveBarrel or col is Vehicle):
 					var chain_pts := Game.apply_chain_lightning(hp, col, player.peer_id, spec["damage"] * 0.38, spec.get("chain_count", 2), spec.get("chain_radius", 18.0), spec["knockback"] * 0.6, spec["name"])
 					for cp in chain_pts:
 						hit_points.append(cp)
@@ -256,6 +373,9 @@ func _on_timer_timeout() -> void:
 
 	if randf() < 0.45:
 		strafe_sign = -strafe_sign
+
+	if not player.in_vehicle and randf() < 0.25:
+		_try_board_nearby_vehicle()
 
 	var offset_from_arena := Vector2(player.global_position.x - Game.arena_center.x, player.global_position.z - Game.arena_center.z)
 	if offset_from_arena.length_squared() > (Game.arena_radius * 1.25) * (Game.arena_radius * 1.25):

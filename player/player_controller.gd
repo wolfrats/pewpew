@@ -13,6 +13,8 @@ const HURT_DISTANCE: float = 2.0
 var items_visible: Array = []
 var item_selected: int = 0
 var _last_hovered_item: Item = null
+var nearby_vehicle: Vehicle = null
+var _last_prompted_vehicle: Vehicle = null
 var pitch: float = 0.0
 var is_first_person: bool = false
 var crosshair_spread: float = 0.0
@@ -62,6 +64,14 @@ func _physics_process(delta: float) -> void:
 	camera_pivot.rotation.x = clampf(pitch + recoil_pitch, look_up_max, look_down_max)
 	player.sync_pitch = camera_pivot.rotation.x
 
+	# Driving mode camera, aiming & vehicle controls
+	if player.in_vehicle and player.current_vehicle != null and is_instance_valid(player.current_vehicle):
+		_process_vehicle_control(delta)
+		return
+
+	# Restore camera pivot vertical offset when on foot
+	camera_pivot.position.y = lerpf(camera_pivot.position.y, 0.0, minf(delta * 12.0, 1.0))
+
 	# ADS & 1st/3rd person camera interpolation
 	var spec := WeaponDB.get_weapon(player.equipped_weapon)
 	var is_ads := Input.is_action_pressed(&"ads") and not player.dead and not player.spawning
@@ -100,11 +110,17 @@ func _physics_process(delta: float) -> void:
 	if hovered_item != null and Input.is_action_just_pressed(&"pick_up"):
 		Game.pickup.rpc(hovered_item.item_id, player.peer_id)
 
+	# Nearby unoccupied vehicle detection & prompt
+	_update_nearby_vehicle()
+	if nearby_vehicle != null and hovered_item == null and not player.dead and not player.spawning:
+		if Input.is_action_just_pressed(&"pick_up"):
+			Game.request_enter_vehicle.rpc(nearby_vehicle.vehicle_id, player.peer_id)
+
 	# Crosshair target detection
 	var aim_hit := _raycast_from_camera(350.0)
-	if not aim_hit.is_empty() and (aim_hit["collider"] is Player or aim_hit["collider"] is ExplosiveBarrel):
+	if not aim_hit.is_empty() and (aim_hit["collider"] is Player or aim_hit["collider"] is ExplosiveBarrel or (aim_hit["collider"] is Vehicle and not aim_hit["collider"].destroyed)):
 		ui.set_reticule_state("ENEMY")
-	elif hovered_item != null:
+	elif hovered_item != null or nearby_vehicle != null:
 		ui.set_reticule_state("ITEM")
 	else:
 		ui.set_reticule_state("DEFAULT")
@@ -130,8 +146,95 @@ func _raycast_from_camera(max_dist: float) -> Dictionary:
 	var forward := -camera.global_transform.basis.z
 	var q := PhysicsRayQueryParameters3D.create(origin, origin + forward * max_dist)
 	q.collision_mask = 1 | 2 | 8
-	q.exclude = [player.get_rid()]
+	var exclude_list: Array[RID] = [player.get_rid()]
+	if player.in_vehicle and player.current_vehicle != null and is_instance_valid(player.current_vehicle):
+		exclude_list.append(player.current_vehicle.get_rid())
+	q.exclude = exclude_list
 	return space.intersect_ray(q)
+
+func on_entered_vehicle(v: Vehicle) -> void:
+	if _last_prompted_vehicle != null and is_instance_valid(_last_prompted_vehicle):
+		_last_prompted_vehicle.set_prompt_visible(false)
+	_last_prompted_vehicle = null
+	nearby_vehicle = null
+	if _last_hovered_item != null and is_instance_valid(_last_hovered_item):
+		_last_hovered_item.hide_label()
+	_last_hovered_item = null
+	if spring_arm != null and v != null and is_instance_valid(v):
+		spring_arm.add_excluded_object(v.get_rid())
+
+func on_exited_vehicle(_v: Vehicle) -> void:
+	if spring_arm != null:
+		spring_arm.clear_excluded_objects()
+
+func _update_nearby_vehicle() -> void:
+	var best: Vehicle = null
+	var best_d2 := 6.4 * 6.4
+	if not player.dead and not player.spawning:
+		for node in get_tree().get_nodes_in_group("vehicles"):
+			if not (node is Vehicle):
+				continue
+			var v: Vehicle = node
+			if v.destroyed or v.is_occupied():
+				continue
+			var d2 := player.global_position.distance_squared_to(v.global_position + Vector3.UP * 0.8)
+			if d2 < best_d2:
+				best_d2 = d2
+				best = v
+	nearby_vehicle = best
+	if _last_prompted_vehicle != best:
+		if _last_prompted_vehicle != null and is_instance_valid(_last_prompted_vehicle):
+			_last_prompted_vehicle.set_prompt_visible(false)
+		_last_prompted_vehicle = best
+	if best != null:
+		best.set_prompt_visible(true)
+
+func _process_vehicle_control(delta: float) -> void:
+	var v: Vehicle = player.current_vehicle
+	var is_zoom := Input.is_action_pressed(&"ads") and not v.has_secondary_weapon() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var target_fov := 62.0 if is_zoom else (DEFAULT_FOV + 11.0 if v.is_boosting else DEFAULT_FOV + 4.0)
+	var target_len := 0.0 if is_first_person else float(v.spec.get("cam_distance", 7.8))
+	var hood_off: Vector3 = v.spec.get("hood_cam_offset", Vector3(0.0, 2.0, -0.4))
+	var seat_off: Vector3 = v.spec.get("seat_offset", Vector3(0.0, 1.0, 0.0))
+	var target_pivot_y := (hood_off.y - seat_off.y) if is_first_person else (float(v.spec.get("cam_height", 3.0)) - seat_off.y - 0.65)
+
+	camera.fov = lerpf(camera.fov, target_fov, minf(delta * 10.0, 1.0))
+	spring_arm.spring_length = lerpf(spring_arm.spring_length, target_len, minf(delta * 10.0, 1.0))
+	spring_arm.position.x = lerpf(spring_arm.position.x, 0.0, minf(delta * 12.0, 1.0))
+	camera_pivot.position.y = lerpf(camera_pivot.position.y, target_pivot_y, minf(delta * 10.0, 1.0))
+
+	var hide_body := is_first_person or bool(v.spec.get("hide_driver", false))
+	if player.has_node("MeshInstance3D"):
+		player.get_node("MeshInstance3D").visible = not hide_body
+	if player.has_node("Visor"):
+		player.get_node("Visor").visible = not hide_body
+
+	var aim_hit := _raycast_from_camera(360.0)
+	var aim_point: Vector3 = aim_hit["position"] if not aim_hit.is_empty() else (camera.global_position - camera.global_transform.basis.z * 360.0)
+	if not aim_hit.is_empty() and (aim_hit["collider"] is Player or aim_hit["collider"] is ExplosiveBarrel or (aim_hit["collider"] is Vehicle and aim_hit["collider"] != v and not aim_hit["collider"].destroyed)):
+		ui.set_reticule_state("ENEMY")
+	else:
+		ui.set_reticule_state("DEFAULT")
+
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or player.dead:
+		v.clear_inputs()
+		return
+
+	v.input_throttle = Input.get_axis(&"move_backward", &"move_forward")
+	v.input_steer = Input.get_axis(&"move_left", &"move_right")
+	v.input_boost = Input.is_action_pressed(&"sprint")
+	v.input_space = Input.is_action_pressed(&"move_jump")
+	v.input_descend = Input.is_action_pressed(&"vehicle_descend")
+	v.input_camera_yaw = player.rotation.y
+	v.input_aim_point = aim_point
+	v.has_aim_point = true
+
+	if Input.is_action_pressed(&"shoot"):
+		if v.try_fire_primary(aim_point, player.peer_id, false):
+			crosshair_spread = clampf(crosshair_spread + 6.0, 0.0, 42.0)
+	if Input.is_action_pressed(&"ads") and v.has_secondary_weapon():
+		if v.try_fire_secondary(aim_point, player.peer_id, false):
+			crosshair_spread = clampf(crosshair_spread + 3.5, 0.0, 42.0)
 
 func _try_fire_weapon(_delta: float, is_ads: bool) -> void:
 	if player.fire_cooldown > 0.0 or player.is_reloading:
@@ -237,10 +340,12 @@ func _try_fire_weapon(_delta: float, is_ads: bool) -> void:
 					Game.apply_knockback_rpc.rpc(col.peer_id, kb)
 				elif col is ExplosiveBarrel:
 					col.take_damage(spec["damage"], player.peer_id)
+				elif col is Vehicle and not col.destroyed:
+					Game.damage_vehicle.rpc(col.vehicle_id, spec["damage"], player.peer_id, spec["name"])
 
 				if proj_type == WeaponDB.ProjectileType.RAIL_BEAM:
 					Game.apply_explosion_damage(hp, spec["blast_radius"], spec["damage"] * 0.6, spec["knockback"], player.peer_id, spec["name"])
-				elif proj_type == WeaponDB.ProjectileType.LIGHTNING_ARC and (col is Player or col is ExplosiveBarrel):
+				elif proj_type == WeaponDB.ProjectileType.LIGHTNING_ARC and (col is Player or col is ExplosiveBarrel or col is Vehicle):
 					var chain_pts := Game.apply_chain_lightning(hp, col, player.peer_id, spec["damage"] * 0.65, spec.get("chain_count", 2), spec.get("chain_radius", 18.0), spec["knockback"] * 0.7, spec["name"])
 					for cp in chain_pts:
 						hit_points.append(cp)
@@ -320,6 +425,20 @@ func _input(event: InputEvent) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 
+	if event.is_action_pressed(&"enter_vehicle") and not player.dead and not player.spawning:
+		if player.in_vehicle and player.current_vehicle != null and is_instance_valid(player.current_vehicle):
+			Game.request_exit_vehicle.rpc(player.current_vehicle.vehicle_id, player.peer_id)
+		elif nearby_vehicle != null and is_instance_valid(nearby_vehicle) and not nearby_vehicle.destroyed and not nearby_vehicle.is_occupied():
+			Game.request_enter_vehicle.rpc(nearby_vehicle.vehicle_id, player.peer_id)
+		return
+
+	if event.is_action_pressed(&"toggle_camera"):
+		is_first_person = not is_first_person
+		return
+
+	if player.in_vehicle:
+		return
+
 	if event.is_action_pressed(&"reload"):
 		player.start_reload()
 	elif event.is_action_pressed(&"throw_grenade"):
@@ -327,8 +446,6 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"cycle_grenade"):
 		player.active_grenade = (player.active_grenade + 1) % WeaponDB.get_grenade_count()
 		SoundFX.play_2d(self, "reload", -12.0, 0.12)
-	elif event.is_action_pressed(&"toggle_camera"):
-		is_first_person = not is_first_person
 	elif event.is_action_pressed(&"weapon_next"):
 		player.cycle_weapon(-1)
 	elif event.is_action_pressed(&"weapon_prev"):

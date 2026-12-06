@@ -34,12 +34,22 @@ var _damage_flash_alpha: float = 0.0
 
 var _health_fill: ColorRect
 var _health_label: Label
+var _weapon_panel: ColorRect
 var _weapon_name_label: Label
 var _ammo_label: Label
 var _reload_bar_bg: ColorRect
 var _reload_bar_fill: ColorRect
 var _grenade_label: Label
 var _hotbar_label: RichTextLabel
+var _vehicle_panel: ColorRect
+var _vehicle_name_label: Label
+var _vehicle_hp_fill: ColorRect
+var _vehicle_hp_label: Label
+var _vehicle_speed_label: Label
+var _vehicle_boost_fill: ColorRect
+var _vehicle_weapon_label: Label
+var _vehicle_controls_label: Label
+var _vehicle_prompt_label: Label
 var _match_status_label: Label
 var _streak_label: Label
 var _streak_timer: float = 0.0
@@ -158,7 +168,7 @@ func _build_hud() -> void:
 	controls.add_theme_color_override("font_color", Color(0.92, 0.94, 0.98, 0.78))
 	controls.add_theme_color_override("font_outline_color", Color.BLACK)
 	controls.add_theme_constant_override("outline_size", 4)
-	controls.text = "LMB Fire  |  RMB Aim  |  Shift Sprint\nR Reload  |  G / MMB Grenade  |  Q Cycle Grenade\n1-0/-/= / Wheel Weapons  |  E Pickup  |  V 1st/3rd Cam\nTab Scoreboard  |  Esc Pause / Maps"
+	controls.text = "LMB Fire  |  RMB Aim  |  Shift Sprint\nR Reload  |  G / MMB Grenade  |  Q Cycle Grenade\n1-0/-/= / Wheel Weapons  |  E Pickup  |  F Vehicle  |  V Cam\nTab Scoreboard  |  Esc Pause / Maps"
 	add_child(controls)
 
 	_fps_label = Label.new()
@@ -219,7 +229,8 @@ func _build_hud() -> void:
 	hp_bg.add_child(_health_label)
 
 	# 8. Bottom-Right Weapon, Ammo, Grenade & Hotbar Panel
-	var w_panel := ColorRect.new()
+	_weapon_panel = ColorRect.new()
+	var w_panel := _weapon_panel
 	w_panel.anchor_left = 1.0
 	w_panel.anchor_right = 1.0
 	w_panel.anchor_top = 1.0
@@ -271,6 +282,105 @@ func _build_hud() -> void:
 	_hotbar_label.size = Vector2(456, 52)
 	_hotbar_label.add_theme_font_size_override("normal_font_size", 14)
 	w_panel.add_child(_hotbar_label)
+
+	# 8b. Bottom-Right Vehicle Cockpit HUD Panel (replaces weapon panel while driving)
+	_vehicle_panel = ColorRect.new()
+	_vehicle_panel.anchor_left = 1.0
+	_vehicle_panel.anchor_right = 1.0
+	_vehicle_panel.anchor_top = 1.0
+	_vehicle_panel.anchor_bottom = 1.0
+	_vehicle_panel.offset_left = -520
+	_vehicle_panel.offset_right = -16
+	_vehicle_panel.offset_top = -208
+	_vehicle_panel.offset_bottom = -16
+	_vehicle_panel.color = Color(0.04, 0.07, 0.12, 0.80)
+	_vehicle_panel.visible = false
+	add_child(_vehicle_panel)
+
+	_vehicle_name_label = Label.new()
+	_vehicle_name_label.position = Vector2(16, 10)
+	_vehicle_name_label.size = Vector2(472, 28)
+	_vehicle_name_label.add_theme_font_size_override("font_size", 22)
+	_vehicle_name_label.add_theme_color_override("font_color", Color(0.35, 0.92, 1.0))
+	_vehicle_panel.add_child(_vehicle_name_label)
+
+	var vhp_bg := ColorRect.new()
+	vhp_bg.position = Vector2(16, 42)
+	vhp_bg.size = Vector2(472, 24)
+	vhp_bg.color = Color(0.10, 0.14, 0.20, 0.95)
+	_vehicle_panel.add_child(vhp_bg)
+
+	_vehicle_hp_fill = ColorRect.new()
+	_vehicle_hp_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vehicle_hp_fill.color = Color(0.22, 0.86, 1.0, 0.95)
+	vhp_bg.add_child(_vehicle_hp_fill)
+
+	_vehicle_hp_label = Label.new()
+	_vehicle_hp_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vehicle_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_vehicle_hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_vehicle_hp_label.add_theme_font_size_override("font_size", 15)
+	_vehicle_hp_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_vehicle_hp_label.add_theme_constant_override("outline_size", 4)
+	vhp_bg.add_child(_vehicle_hp_label)
+
+	_vehicle_speed_label = Label.new()
+	_vehicle_speed_label.position = Vector2(16, 72)
+	_vehicle_speed_label.size = Vector2(210, 34)
+	_vehicle_speed_label.add_theme_font_size_override("font_size", 26)
+	_vehicle_speed_label.add_theme_color_override("font_color", Color.WHITE)
+	_vehicle_panel.add_child(_vehicle_speed_label)
+
+	var boost_title := Label.new()
+	boost_title.position = Vector2(236, 72)
+	boost_title.size = Vector2(252, 16)
+	boost_title.text = "TURBO [SHIFT]"
+	boost_title.add_theme_font_size_override("font_size", 12)
+	boost_title.add_theme_color_override("font_color", Color(1.0, 0.82, 0.28))
+	_vehicle_panel.add_child(boost_title)
+
+	var boost_bg := ColorRect.new()
+	boost_bg.position = Vector2(236, 90)
+	boost_bg.size = Vector2(252, 14)
+	boost_bg.color = Color(0.14, 0.14, 0.18, 0.95)
+	_vehicle_panel.add_child(boost_bg)
+
+	_vehicle_boost_fill = ColorRect.new()
+	_vehicle_boost_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vehicle_boost_fill.color = Color(1.0, 0.72, 0.15, 0.95)
+	boost_bg.add_child(_vehicle_boost_fill)
+
+	_vehicle_weapon_label = Label.new()
+	_vehicle_weapon_label.position = Vector2(16, 114)
+	_vehicle_weapon_label.size = Vector2(472, 26)
+	_vehicle_weapon_label.add_theme_font_size_override("font_size", 16)
+	_vehicle_weapon_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35))
+	_vehicle_panel.add_child(_vehicle_weapon_label)
+
+	_vehicle_controls_label = Label.new()
+	_vehicle_controls_label.position = Vector2(16, 144)
+	_vehicle_controls_label.size = Vector2(472, 42)
+	_vehicle_controls_label.add_theme_font_size_override("font_size", 13)
+	_vehicle_controls_label.add_theme_color_override("font_color", Color(0.78, 0.85, 0.94, 0.92))
+	_vehicle_panel.add_child(_vehicle_controls_label)
+
+	# 8c. Center-Bottom Nearby Vehicle Interaction Prompt
+	_vehicle_prompt_label = Label.new()
+	_vehicle_prompt_label.anchor_left = 0.5
+	_vehicle_prompt_label.anchor_right = 0.5
+	_vehicle_prompt_label.anchor_top = 1.0
+	_vehicle_prompt_label.anchor_bottom = 1.0
+	_vehicle_prompt_label.offset_left = -260
+	_vehicle_prompt_label.offset_right = 260
+	_vehicle_prompt_label.offset_top = -94
+	_vehicle_prompt_label.offset_bottom = -60
+	_vehicle_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_vehicle_prompt_label.add_theme_font_size_override("font_size", 20)
+	_vehicle_prompt_label.add_theme_color_override("font_color", Color(0.35, 0.96, 1.0))
+	_vehicle_prompt_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_vehicle_prompt_label.add_theme_constant_override("outline_size", 6)
+	_vehicle_prompt_label.visible = false
+	add_child(_vehicle_prompt_label)
 
 	# 9. Bottom-Left Kill Feed
 	_kill_feed_bg = ColorRect.new()
@@ -520,6 +630,44 @@ func _physics_process(delta: float) -> void:
 	if _damage_flash_alpha > 0.0:
 		_damage_flash_alpha = maxf(_damage_flash_alpha - delta * 1.4, 0.0)
 		_damage_flash.color.a = _damage_flash_alpha
+
+	# Vehicle vs Infantry HUD Panel toggle
+	var driving := player.in_vehicle and player.current_vehicle != null and is_instance_valid(player.current_vehicle)
+	if _weapon_panel != null:
+		_weapon_panel.visible = not driving
+	if _vehicle_panel != null:
+		_vehicle_panel.visible = driving
+	if _vehicle_prompt_label != null:
+		var nv := player_controller.nearby_vehicle
+		if not driving and not player.dead and nv != null and is_instance_valid(nv) and not nv.destroyed and not nv.is_occupied():
+			_vehicle_prompt_label.visible = true
+			_vehicle_prompt_label.text = "[%s] Enter %s  (%d / %d HP)" % [Game.vehicle_key, nv.spec["name"], int(ceil(nv.hp)), int(nv.max_hp)]
+		else:
+			_vehicle_prompt_label.visible = false
+
+	if driving:
+		var v: Vehicle = player.current_vehicle
+		var vspec: Dictionary = v.spec
+		_vehicle_name_label.text = "%s  •  %s" % [vspec["name"].to_upper(), vspec["role"]]
+		_vehicle_name_label.add_theme_color_override("font_color", vspec["accent"].lerp(Color.WHITE, 0.35))
+		var vhp_ratio := clampf(v.hp / maxf(v.max_hp, 1.0), 0.0, 1.0)
+		_vehicle_hp_fill.anchor_right = vhp_ratio
+		if vhp_ratio > 0.5:
+			_vehicle_hp_fill.color = Color(0.22, 0.86, 1.0, 0.95)
+		elif vhp_ratio > 0.25:
+			_vehicle_hp_fill.color = Color(1.0, 0.72, 0.14, 0.95)
+		else:
+			_vehicle_hp_fill.color = Color(1.0, 0.18, 0.14, 0.95)
+		_vehicle_hp_label.text = "VEHICLE ARMOR  %d / %d" % [maxi(int(ceil(v.hp)), 0), int(v.max_hp)]
+		var kmh := int(round(v.velocity.length() * 3.6))
+		_vehicle_speed_label.text = "%d KM/H" % kmh
+		_vehicle_boost_fill.anchor_right = clampf(v.boost / maxf(v.max_boost, 1.0), 0.0, 1.0)
+		_vehicle_boost_fill.color = Color(0.25, 0.95, 1.0, 0.95) if v.is_boosting else Color(1.0, 0.72, 0.15, 0.95)
+		var pw: Dictionary = vspec["primary_weapon"]
+		var sw: Dictionary = vspec["secondary_weapon"]
+		var p_ready := "READY" if v.primary_cooldown <= 0.05 else "%.1fs" % v.primary_cooldown
+		_vehicle_weapon_label.text = "LMB: %s [%s]   |   RMB: %s" % [pw["name"], p_ready, sw["name"]]
+		_vehicle_controls_label.text = "WASD Drive  |  Space %s  |  V Cam  |  [%s] Exit Vehicle" % [vspec.get("space_label", "Brake"), Game.vehicle_key]
 
 	# Weapon, Ammo & Reload display (dirty-checked)
 	var spec := WeaponDB.get_weapon(player.equipped_weapon)
