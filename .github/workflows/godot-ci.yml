@@ -107,7 +107,7 @@ jobs:
           godot --headless --verbose --export-release "Linux Server" "$BUILD_DIR/brotb_server_linux.x86_64"
           test -f "$BUILD_DIR/brotb_server_linux.x86_64"
           chmod +x "$BUILD_DIR/brotb_server_linux.x86_64"
-          cp generate_certs.sh "$BUILD_DIR/generate_certs.sh"
+          cp ./scripts/generate_certs.sh "$BUILD_DIR/generate_certs.sh"
           chmod +x "$BUILD_DIR/generate_certs.sh"
           ls -la "$BUILD_DIR"
 
@@ -118,8 +118,8 @@ jobs:
           mkdir -p "$BUILD_DIR"
           godot --headless --verbose --export-release "Windows Server" "$BUILD_DIR/brotb_server_win.exe"
           test -f "$BUILD_DIR/brotb_server_win.exe"
-          cp generate_certs.ps1 "$BUILD_DIR/generate_certs.ps1"
-          cp generate_certs.bat "$BUILD_DIR/generate_certs.bat"
+          cp ./scripts/generate_certs.ps1 "$BUILD_DIR/generate_certs.ps1"
+          cp ./scripts/generate_certs.bat "$BUILD_DIR/generate_certs.bat"
           ls -la "$BUILD_DIR"
 
       - name: Package release archives
