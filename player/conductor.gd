@@ -69,5 +69,3 @@ func _on_offset_timer_timeout():
 	play()
 	offset_timer.stop()
 	report_note_time()
-
-

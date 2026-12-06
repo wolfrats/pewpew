@@ -20,12 +20,13 @@ func _ready() -> void:
 	if OS.has_feature("dedicated_server"):
 		Game.is_dedicated_server = true
 		Game.is_offline_solo = false
-		var server_certs = load("res://certs/cert.crt")
-		var server_key = load("res://certs/key.key")
-		var server_tls_options = TLSOptions.server(server_key, server_certs)
+		var user_args := OS.get_cmdline_user_args()
+		var server_tls_options := _load_server_tls_options(user_args)
+		if server_tls_options == null:
+			get_tree().quit(1)
+			return
 
 		var peer = WebSocketMultiplayerPeer.new()
-		var user_args := OS.get_cmdline_user_args()
 		var mode = Game.GAME_TYPES.BATTLE_ROYALE if user_args.has("br") else Game.GAME_TYPES.DEATH_MATCH
 		Game.active_game_type = mode
 		for arg in user_args:
@@ -45,6 +46,61 @@ func _ready() -> void:
 		_select_map_ui(Game.selected_map_id)
 		name_input.grab_focus()
 		version.text = "Version %s — Chaotic Shooter Edition (%d Maps)" % [ProjectSettings.get_setting("application/config/version"), MapDB.MAP_ORDER.size()]
+
+func _try_load_tls_pair(cert_path: String, key_path: String) -> TLSOptions:
+	if not FileAccess.file_exists(cert_path) or not FileAccess.file_exists(key_path):
+		return null
+	var cert := X509Certificate.new()
+	var key := CryptoKey.new()
+	if cert.load(cert_path) != OK or key.load(key_path) != OK:
+		return null
+	print("Loaded server TLS certificate from ", cert_path)
+	return TLSOptions.server(key, cert)
+
+func _resolve_cli_path(raw_path: String, exe_dir: String) -> String:
+	if FileAccess.file_exists(raw_path):
+		return raw_path
+	if raw_path.is_relative_path():
+		var candidate := exe_dir.path_join(raw_path)
+		if FileAccess.file_exists(candidate):
+			return candidate
+	return raw_path
+
+func _load_server_tls_options(user_args: PackedStringArray) -> TLSOptions:
+	var exe_dir := OS.get_executable_path().get_base_dir()
+	var custom_cert := ""
+	var custom_key := ""
+	for arg in user_args:
+		if arg.begins_with("--cert=") or arg.begins_with("cert="):
+			custom_cert = arg.split("=", false, 1)[1]
+		elif arg.begins_with("--key=") or arg.begins_with("key="):
+			custom_key = arg.split("=", false, 1)[1]
+
+	if custom_cert != "" or custom_key != "":
+		var resolved_cert := _resolve_cli_path(custom_cert, exe_dir)
+		var resolved_key := _resolve_cli_path(custom_key, exe_dir)
+		var custom_tls := _try_load_tls_pair(resolved_cert, resolved_key)
+		if custom_tls == null:
+			push_error("Failed to load TLS certificate/key from CLI arguments (--cert='%s', --key='%s')." % [custom_cert, custom_key])
+		return custom_tls
+
+	var ext_tls := _try_load_tls_pair(exe_dir.path_join("certs/cert.crt"), exe_dir.path_join("certs/key.key"))
+	if ext_tls != null:
+		return ext_tls
+
+	var res_tls := _try_load_tls_pair("res://certs/cert.crt", "res://certs/key.key")
+	if res_tls != null:
+		return res_tls
+
+	if ResourceLoader.exists("res://certs/cert.crt") and ResourceLoader.exists("res://certs/key.key"):
+		var server_certs: X509Certificate = load("res://certs/cert.crt")
+		var server_key: CryptoKey = load("res://certs/key.key")
+		if server_certs != null and server_key != null:
+			print("Loaded bundled server TLS certificate from res://certs/")
+			return TLSOptions.server(server_key, server_certs)
+
+	push_error("Server TLS certificate not found! Run ./generate_certs.sh (Linux) or generate_certs.bat / generate_certs.ps1 (Windows) to generate certs/cert.crt and certs/key.key.")
+	return null
 
 func _build_map_selector() -> void:
 	for c in map_buttons_box.get_children():
