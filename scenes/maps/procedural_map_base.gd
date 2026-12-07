@@ -28,6 +28,8 @@ var _pickups: Array[Dictionary] = []
 var _barrels: Array[Vector3] = []
 var _ai_waypoints: Array[Vector3] = []
 var _spawn_points: Array[Vector3] = []
+var _team_spawns: Dictionary = {1: [], 2: []}
+var _team_spawn_yaw: Dictionary = {1: 0.0, 2: PI}
 
 func _init_map_root(map_node_name: String) -> void:
 	_is_headless = DisplayServer.get_name() == "headless"
@@ -66,6 +68,8 @@ func _finalize_result(ground_height_fn: Callable = Callable()) -> Dictionary:
 		"barrels": _barrels,
 		"ai_waypoints": _ai_waypoints,
 		"spawn_points": _spawn_points,
+		"team_spawns": _team_spawns,
+		"team_spawn_yaw": _team_spawn_yaw,
 		"ground_height_fn": ground_height_fn,
 	}
 
@@ -133,13 +137,16 @@ func _add_environment(
 	_root.add_child(sun)
 
 func _add_world_boundary_walls(half_extent: float, height: float = 260.0) -> void:
+	_add_world_boundary_box(half_extent, half_extent, height)
+
+func _add_world_boundary_box(half_x: float, half_z: float, height: float = 260.0) -> void:
 	var t := 8.0
 	var cy := height * 0.35
 	var wall_specs: Array = [
-		[Vector3(0.0, cy, -half_extent), Vector3(half_extent * 2.0 + t * 2.0, height, t)],
-		[Vector3(0.0, cy, half_extent), Vector3(half_extent * 2.0 + t * 2.0, height, t)],
-		[Vector3(-half_extent, cy, 0.0), Vector3(t, height, half_extent * 2.0 + t * 2.0)],
-		[Vector3(half_extent, cy, 0.0), Vector3(t, height, half_extent * 2.0 + t * 2.0)],
+		[Vector3(0.0, cy, -half_z), Vector3(half_x * 2.0 + t * 2.0, height, t)],
+		[Vector3(0.0, cy, half_z), Vector3(half_x * 2.0 + t * 2.0, height, t)],
+		[Vector3(-half_x, cy, 0.0), Vector3(t, height, half_z * 2.0 + t * 2.0)],
+		[Vector3(half_x, cy, 0.0), Vector3(t, height, half_z * 2.0 + t * 2.0)],
 	]
 	for ws in wall_specs:
 		var col := CollisionShape3D.new()
@@ -390,6 +397,12 @@ func _reg_waypoint(pos: Vector3) -> void:
 	_ai_waypoints.append(pos)
 
 func _reg_spawn_point(pos: Vector3) -> void:
+	_spawn_points.append(pos)
+
+func _reg_team_spawn(team_id: int, pos: Vector3) -> void:
+	if not _team_spawns.has(team_id):
+		_team_spawns[team_id] = []
+	_team_spawns[team_id].append(pos)
 	_spawn_points.append(pos)
 
 func _reg_pickup(pickup_type: String, wid: int, pos: Vector3) -> void:

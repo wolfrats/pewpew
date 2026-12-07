@@ -26,6 +26,12 @@ const BOT_WEAPON_POOL: Array[int] = [
 	WeaponDB.WeaponId.FLAMETHROWER,
 	WeaponDB.WeaponId.TESLA_CANNON,
 	WeaponDB.WeaponId.QUAD_ROCKET,
+	WeaponDB.WeaponId.HAND_CANNON,
+	WeaponDB.WeaponId.DOUBLE_BARREL,
+	WeaponDB.WeaponId.BURST_RIFLE,
+	WeaponDB.WeaponId.SAWBLADE_LAUNCHER,
+	WeaponDB.WeaponId.GRAVITY_CANNON,
+	WeaponDB.WeaponId.BFG_CANNON,
 ]
 
 static func pick_random_weapon_id() -> int:
@@ -47,15 +53,20 @@ func _assign_random_weapon() -> void:
 	player.equipped_weapon = wid
 	var spec := WeaponDB.get_weapon(wid)
 	player.owned_weapons[wid] = {"mag": spec["mag_size"], "reserve": 9999}
+	Game.server_notify_bot_weapon(player.peer_id, wid)
 
 func _get_ideal_distance(wid: int) -> float:
 	match wid:
-		WeaponDB.WeaponId.FLAMETHROWER:
+		WeaponDB.WeaponId.FLAMETHROWER, WeaponDB.WeaponId.DOUBLE_BARREL:
 			return 11.0
 		WeaponDB.WeaponId.SHOTGUN:
 			return 14.0
-		WeaponDB.WeaponId.TESLA_CANNON:
+		WeaponDB.WeaponId.TESLA_CANNON, WeaponDB.WeaponId.SAWBLADE_LAUNCHER:
 			return 22.0
+		WeaponDB.WeaponId.HAND_CANNON:
+			return 26.0
+		WeaponDB.WeaponId.BURST_RIFLE, WeaponDB.WeaponId.GRAVITY_CANNON, WeaponDB.WeaponId.BFG_CANNON:
+			return 38.0
 		WeaponDB.WeaponId.SNIPER, WeaponDB.WeaponId.RAILGUN:
 			return 54.0
 		_:
@@ -92,7 +103,7 @@ func _physics_process(delta: float) -> void:
 		grenade_timer -= delta
 
 	var enemy := Game.get_player(target_id) if target_id != 0 else null
-	if enemy == null or not is_instance_valid(enemy) or enemy.dead or enemy.spawning:
+	if enemy == null or not is_instance_valid(enemy) or enemy.dead or enemy.spawning or Game.is_friendly(player.peer_id, enemy.peer_id):
 		target_id = 0
 		enemy = null
 
@@ -119,7 +130,6 @@ func _physics_process(delta: float) -> void:
 			forward_push = 0.85
 		input_dir = Vector2(strafe_sign * 0.85, forward_push).normalized()
 
-		# Only perform physics LOS raycast when the bot is actually ready to shoot or throw!
 		var max_fire_dist := 34.0 if player.equipped_weapon == WeaponDB.WeaponId.FLAMETHROWER else FIRE_RANGE
 		var wants_fire := dist <= max_fire_dist and fire_timer <= 0.0 and burst_pause <= 0.0
 		var wants_grenade := grenade_timer <= 0.0 and dist > 10.0 and dist < 55.0
@@ -159,9 +169,10 @@ func _count_ai_drivers() -> int:
 func _try_board_nearby_vehicle() -> void:
 	if player.dead or player.spawning or player.in_vehicle:
 		return
-	if _count_ai_drivers() >= 2:
+	var max_ai_drivers := 4 if Game.active_map_id == "iron_corridor" else 2
+	if _count_ai_drivers() >= max_ai_drivers:
 		return
-	var open_ground_map := Game.active_map_id == "citadel_valley" or Game.active_map_id == "sunspire_canyon"
+	var open_ground_map := Game.active_map_id == "citadel_valley" or Game.active_map_id == "sunspire_canyon" or Game.active_map_id == "iron_corridor"
 	var best: Vehicle = null
 	var best_d2 := 16.0 * 16.0
 	for node in get_tree().get_nodes_in_group("vehicles"):
@@ -177,7 +188,7 @@ func _try_board_nearby_vehicle() -> void:
 			best_d2 = d2
 			best = v
 	if best != null:
-		Game.request_enter_vehicle.rpc(best.vehicle_id, player.peer_id)
+		Game.request_enter_vehicle_local(best.vehicle_id, player.peer_id)
 
 func _has_ground_ahead(v: Vehicle) -> bool:
 	if v.vehicle_type == VehicleDB.VehicleType.VTOL:
@@ -193,18 +204,23 @@ func _process_vehicle_ai(delta: float) -> void:
 	var v: Vehicle = player.current_vehicle
 	if player.dead or v.destroyed:
 		return
-	# Bail out before the vehicle explodes!
 	if v.hp < v.max_hp * 0.22:
-		Game.request_exit_vehicle.rpc(v.vehicle_id, player.peer_id)
+		Game.request_exit_vehicle_local(v.vehicle_id, player.peer_id)
 		return
 
 	var enemy := Game.get_player(target_id) if target_id != 0 else null
-	if enemy == null or not is_instance_valid(enemy) or enemy.dead or enemy.spawning:
+	if enemy == null or not is_instance_valid(enemy) or enemy.dead or enemy.spawning or Game.is_friendly(player.peer_id, enemy.peer_id):
 		target_id = 0
 		enemy = null
 
 	var steer_target := Game.arena_center
-	if enemy != null:
+	var in_br_storm := false
+	if Game.storm_zone != null and is_instance_valid(Game.storm_zone) and Game.storm_zone.active:
+		var sd := Vector2(v.global_position.x - Game.storm_zone.current_center.x, v.global_position.z - Game.storm_zone.current_center.z).length()
+		if sd > maxf(Game.storm_zone.current_radius * 0.85, 6.0):
+			steer_target = Game.storm_zone.next_center
+			in_br_storm = true
+	if enemy != null and not in_br_storm:
 		steer_target = enemy.global_position
 		var aim_pos := enemy.global_position + Vector3(randf_range(-0.8, 0.8), 0.6, randf_range(-0.8, 0.8))
 		v.input_aim_point = aim_pos
@@ -250,7 +266,6 @@ func _process_vehicle_ai(delta: float) -> void:
 			v.input_boost = dist_xz > 55.0 and absf(yaw_diff) < 0.4 and v.boost > 40.0
 		v.input_space = false
 		v.input_descend = false
-	# Keep player facing synced for compass/sync_rot
 	player.rotation.y = lerp_angle(player.rotation.y, desired_yaw, minf(delta * 5.0, 1.0))
 
 func _fire_bot_weapon(enemy: Player) -> void:
@@ -277,6 +292,9 @@ func _fire_bot_weapon(enemy: Player) -> void:
 		WeaponDB.ProjectileType.PLASMA_BOLT,
 		WeaponDB.ProjectileType.FLAME,
 		WeaponDB.ProjectileType.MICRO_ROCKET,
+		WeaponDB.ProjectileType.SAWBLADE,
+		WeaponDB.ProjectileType.BLACK_HOLE,
+		WeaponDB.ProjectileType.BFG_ORB,
 	]:
 		var kind := ShooterProjectile.Kind.ROCKET
 		if proj_type == WeaponDB.ProjectileType.GRENADE_SHELL:
@@ -287,6 +305,12 @@ func _fire_bot_weapon(enemy: Player) -> void:
 			kind = ShooterProjectile.Kind.FLAME
 		elif proj_type == WeaponDB.ProjectileType.MICRO_ROCKET:
 			kind = ShooterProjectile.Kind.MICRO_ROCKET
+		elif proj_type == WeaponDB.ProjectileType.SAWBLADE:
+			kind = ShooterProjectile.Kind.SAWBLADE
+		elif proj_type == WeaponDB.ProjectileType.BLACK_HOLE:
+			kind = ShooterProjectile.Kind.BLACK_HOLE
+		elif proj_type == WeaponDB.ProjectileType.BFG_ORB:
+			kind = ShooterProjectile.Kind.BFG_ORB
 
 		var pellets: int = spec.get("pellets", 1)
 		var spread: float = maxf(spec["spread"] * 1.35, 0.03)
@@ -294,7 +318,7 @@ func _fire_bot_weapon(enemy: Player) -> void:
 			var shot_dir := (base_dir + Vector3(randf_range(-spread, spread), randf_range(-spread * 0.7, spread), randf_range(-spread, spread))).normalized()
 			if kind == ShooterProjectile.Kind.GRENADE_SHELL:
 				shot_dir = (shot_dir + Vector3.UP * 0.22).normalized()
-			Game.spawn_projectile_rpc.rpc(
+			Game.server_spawn_projectile(
 				player.peer_id,
 				kind,
 				muzzle + shot_dir * 0.7,
@@ -308,41 +332,21 @@ func _fire_bot_weapon(enemy: Player) -> void:
 	else:
 		var pellets: int = spec["pellets"]
 		var spread: float = maxf(spec["spread"] * 1.65, 0.045)
-		var hit_points: Array = []
-		var hit_normals: Array = []
-		var space := get_world_3d().direct_space_state
+		var shot_dirs := PackedVector3Array()
 		for _i in range(pellets):
 			var shot_dir := (base_dir + Vector3(randf_range(-spread, spread), randf_range(-spread, spread), randf_range(-spread, spread))).normalized()
-			var q := PhysicsRayQueryParameters3D.create(muzzle, muzzle + shot_dir * spec["range"])
-			q.collision_mask = 1 | 2 | 8
-			q.exclude = [player.get_rid()]
-			var res := space.intersect_ray(q)
-			if not res.is_empty():
-				var hp: Vector3 = res["position"]
-				var hn: Vector3 = res["normal"]
-				var col = res["collider"]
-				hit_points.append(hp)
-				hit_normals.append(hn)
-				if col is Player and not col.dead and not col.spawning:
-					col.hurt(spec["damage"] * 0.52, player.peer_id, spec["name"], false)
-				elif col is ExplosiveBarrel:
-					col.take_damage(spec["damage"], player.peer_id)
-				elif col is Vehicle and not col.destroyed:
-					Game.damage_vehicle.rpc(col.vehicle_id, spec["damage"] * 0.65, player.peer_id, spec["name"])
-				if proj_type == WeaponDB.ProjectileType.RAIL_BEAM:
-					Game.apply_explosion_damage(hp, spec["blast_radius"], spec["damage"] * 0.45, spec["knockback"], player.peer_id, spec["name"])
-				elif proj_type == WeaponDB.ProjectileType.LIGHTNING_ARC and (col is Player or col is ExplosiveBarrel or col is Vehicle):
-					var chain_pts := Game.apply_chain_lightning(hp, col, player.peer_id, spec["damage"] * 0.38, spec.get("chain_count", 2), spec.get("chain_radius", 18.0), spec["knockback"] * 0.6, spec["name"])
-					for cp in chain_pts:
-						hit_points.append(cp)
-						hit_normals.append(Vector3.UP)
-			else:
-				hit_points.append(muzzle + shot_dir * minf(spec["range"], 120.0))
-				hit_normals.append(-shot_dir)
-		Game.broadcast_shot.rpc(player.peer_id, wid, muzzle, hit_points, hit_normals)
+			shot_dirs.append(shot_dir)
+		Game.server_execute_hitscan(player.peer_id, wid, muzzle, muzzle, shot_dirs, 0.52, false, 0.0, true)
 
 func _throw_bot_grenade(enemy: Player) -> void:
-	var gid: int = [WeaponDB.GrenadeId.FRAG, WeaponDB.GrenadeId.CLUSTER, WeaponDB.GrenadeId.STICKY, WeaponDB.GrenadeId.IMPULSE].pick_random()
+	var gid: int = [
+		WeaponDB.GrenadeId.FRAG,
+		WeaponDB.GrenadeId.CLUSTER,
+		WeaponDB.GrenadeId.STICKY,
+		WeaponDB.GrenadeId.IMPULSE,
+		WeaponDB.GrenadeId.VORTEX,
+		WeaponDB.GrenadeId.INCENDIARY,
+	].pick_random()
 	var gspec := WeaponDB.get_grenade(gid)
 	var origin := player.global_position + Vector3.UP * 1.1
 	var to_enemy := (enemy.global_position - origin).normalized()
@@ -354,8 +358,12 @@ func _throw_bot_grenade(enemy: Player) -> void:
 		kind = ShooterProjectile.Kind.STICKY
 	elif gid == WeaponDB.GrenadeId.IMPULSE:
 		kind = ShooterProjectile.Kind.IMPULSE
+	elif gid == WeaponDB.GrenadeId.VORTEX:
+		kind = ShooterProjectile.Kind.VORTEX_GRENADE
+	elif gid == WeaponDB.GrenadeId.INCENDIARY:
+		kind = ShooterProjectile.Kind.INCENDIARY
 
-	Game.spawn_projectile_rpc.rpc(
+	Game.server_spawn_projectile(
 		player.peer_id,
 		kind,
 		origin + throw_dir * 0.8,
@@ -377,14 +385,36 @@ func _on_timer_timeout() -> void:
 	if not player.in_vehicle and randf() < 0.25:
 		_try_board_nearby_vehicle()
 
-	var offset_from_arena := Vector2(player.global_position.x - Game.arena_center.x, player.global_position.z - Game.arena_center.z)
-	if offset_from_arena.length_squared() > (Game.arena_radius * 1.25) * (Game.arena_radius * 1.25):
-		var back := (Game.arena_center - player.global_position).normalized()
-		var desired_yaw := atan2(-back.x, -back.z)
-		player.rotation.y = desired_yaw
-		input_dir = Vector2(0.0, -1.0)
-		target_id = 0
-		return
+	# Battle Royale Storm avoidance: prioritize moving into the safe zone!
+	if Game.storm_zone != null and is_instance_valid(Game.storm_zone) and Game.storm_zone.active:
+		var s_off := Vector2(player.global_position.x - float(Game.storm_zone.current_center.x), player.global_position.z - float(Game.storm_zone.current_center.z))
+		var safe_r: float = maxf(float(Game.storm_zone.current_radius) * 0.84, 5.0)
+		if s_off.length() > safe_r:
+			var next_c: Vector3 = Game.storm_zone.next_center
+			var to_safe := next_c - player.global_position
+			to_safe.y = 0.0
+			if to_safe.length_squared() > 1.0:
+				player.rotation.y = atan2(-to_safe.x, -to_safe.z)
+			input_dir = Vector2(0.0, -1.0)
+			target_id = 0
+			return
+
+	if Game.active_map_id == "iron_corridor":
+		if absf(player.global_position.x) > 54.0 or absf(player.global_position.z) > 252.0:
+			var back := (Game.arena_center - player.global_position).normalized()
+			player.rotation.y = atan2(-back.x, -back.z)
+			input_dir = Vector2(0.0, -1.0)
+			target_id = 0
+			return
+	else:
+		var offset_from_arena := Vector2(player.global_position.x - Game.arena_center.x, player.global_position.z - Game.arena_center.z)
+		if offset_from_arena.length_squared() > (Game.arena_radius * 1.25) * (Game.arena_radius * 1.25):
+			var back := (Game.arena_center - player.global_position).normalized()
+			var desired_yaw := atan2(-back.x, -back.z)
+			player.rotation.y = desired_yaw
+			input_dir = Vector2(0.0, -1.0)
+			target_id = 0
+			return
 
 	if target_id == 0 or randf() < 0.25:
 		var best: Player = null
@@ -393,7 +423,7 @@ func _on_timer_timeout() -> void:
 			if not (node is Player):
 				continue
 			var cand: Player = node
-			if cand == player or cand.dead or cand.spawning:
+			if cand == player or cand.dead or cand.spawning or Game.is_friendly(player.peer_id, cand.peer_id):
 				continue
 			var d_sq := player.global_position.distance_squared_to(cand.global_position)
 			if d_sq < best_dist_sq:
@@ -401,8 +431,8 @@ func _on_timer_timeout() -> void:
 				best = cand
 		if best != null:
 			target_id = best.peer_id
-		elif not Game.map_ai_waypoints.is_empty() and randf() < 0.65:
-			var wp: Vector3 = Game.map_ai_waypoints.pick_random()
+		elif not Game.map_ai_waypoints.is_empty() and randf() < (0.9 if Game.active_map_id == "iron_corridor" else 0.65):
+			var wp: Vector3 = _pick_patrol_waypoint()
 			var to_wp := Vector3(wp.x - player.global_position.x, 0.0, wp.z - player.global_position.z)
 			if to_wp.length_squared() > 64.0:
 				player.rotation.y = atan2(-to_wp.x, -to_wp.z)
@@ -413,17 +443,28 @@ func _on_timer_timeout() -> void:
 			player.rotation.y += randf_range(-1.4, 1.4)
 			input_dir = Vector2(randf_range(-0.4, 0.4), -1.0).normalized()
 
+func _pick_patrol_waypoint() -> Vector3:
+	if Game.active_map_id == "iron_corridor" and Game.is_team_mode():
+		# Push forward toward the Central Reactor Bridge & enemy half!
+		var forward_wps: Array[Vector3] = []
+		for pt in Game.map_ai_waypoints:
+			if player.team_id == Game.Team.RED and pt.z >= player.global_position.z - 20.0:
+				forward_wps.append(pt)
+			elif player.team_id == Game.Team.BLUE and pt.z <= player.global_position.z + 20.0:
+				forward_wps.append(pt)
+		if not forward_wps.is_empty():
+			return forward_wps.pick_random()
+	return Game.map_ai_waypoints.pick_random()
+
 func hurt(from_id: int = 0) -> void:
-	if from_id != 0 and from_id != player.peer_id:
+	if from_id != 0 and from_id != player.peer_id and not Game.is_friendly(player.peer_id, from_id):
 		target_id = from_id
-	elif player.last_hit != 0 and player.last_hit != player.peer_id:
+	elif player.last_hit != 0 and player.last_hit != player.peer_id and not Game.is_friendly(player.peer_id, player.last_hit):
 		target_id = player.last_hit
 
-func _on_player_died(dead_id: int, killer_id: int, _weapon_name: String) -> void:
+func _on_player_died(dead_id: int, _killer_id: int, _weapon_name: String) -> void:
 	if dead_id == player.peer_id:
 		target_id = 0
 		_assign_random_weapon()
 	elif dead_id == target_id:
 		target_id = 0
-	if killer_id == player.peer_id and dead_id != player.peer_id:
-		player.health = minf(player.health + 30.0, Game.max_health)

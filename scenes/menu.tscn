@@ -50,13 +50,13 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -280.0
-offset_top = -220.0
-offset_right = 280.0
-offset_bottom = 295.0
+offset_left = -330.0
+offset_top = -230.0
+offset_right = 330.0
+offset_bottom = 350.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="Name" type="LineEdit" parent="VBoxContainer"]
 custom_minimum_size = Vector2(0, 42)
@@ -105,13 +105,19 @@ theme_override_colors/font_color = Color(1, 0.35, 0.3, 1)
 horizontal_alignment = 1
 
 [node name="SoloDM" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(360, 54)
+custom_minimum_size = Vector2(360, 46)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 19
 text = "PLAY CHAOS DEATHMATCH (Solo + Bots)"
 
+[node name="SoloTDM" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(360, 46)
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "PLAY TEAM DEATHMATCH (Solo 6v6)"
+
 [node name="SoloBR" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(360, 48)
+custom_minimum_size = Vector2(360, 44)
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "PLAY BATTLE ROYALE (Solo + Bots)"
@@ -124,13 +130,25 @@ layout_mode = 2
 text = "Online Multiplayer"
 horizontal_alignment = 1
 
+[node name="ServerAddress" type="LineEdit" parent="VBoxContainer"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+text = "izumi"
+placeholder_text = "Server Host (e.g. izumi or 127.0.0.1)"
+max_length = 96
+
 [node name="ConnectDM" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(360, 40)
+custom_minimum_size = Vector2(360, 36)
 layout_mode = 2
 text = "Join Online Deathmatch"
 
+[node name="ConnectTDM" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(360, 36)
+layout_mode = 2
+text = "Join Online Team Deathmatch"
+
 [node name="ConnectBR" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(360, 40)
+custom_minimum_size = Vector2(360, 36)
 layout_mode = 2
 text = "Join Online Battle Royale"
 
@@ -163,6 +181,8 @@ text = "WASD Move • Shift Sprint • Space Jump • LMB Shoot • RMB Aim • 
 G / MMB Throw Grenade • Q Cycle Grenade • 1-0/-/= Guns • E Pickup • V 1st/3rd Cam • Esc Pause/Maps"
 
 [connection signal="pressed" from="VBoxContainer/SoloDM" to="." method="_on_solo_dm_pressed"]
+[connection signal="pressed" from="VBoxContainer/SoloTDM" to="." method="_on_solo_tdm_pressed"]
 [connection signal="pressed" from="VBoxContainer/SoloBR" to="." method="_on_solo_br_pressed"]
 [connection signal="pressed" from="VBoxContainer/ConnectDM" to="." method="_on_connect_dm_pressed"]
+[connection signal="pressed" from="VBoxContainer/ConnectTDM" to="." method="_on_connect_tdm_pressed"]
 [connection signal="pressed" from="VBoxContainer/ConnectBR" to="." method="_on_connect_br_pressed"]

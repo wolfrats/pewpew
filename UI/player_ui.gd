@@ -13,6 +13,7 @@ const RETICULE_COLORS := {
 	"DEFAULT": Color(1.0, 1.0, 1.0, 0.92),
 	"ITEM": Color(0.25, 0.9, 1.0, 0.95),
 	"ENEMY": Color(1.0, 0.18, 0.18, 1.0),
+	"ALLY": Color(0.25, 1.0, 0.45, 0.95),
 }
 
 const KILL_FEED_DURATION: float = 7.0
@@ -31,6 +32,27 @@ var _hitmarker_root: Control
 var _hitmarker_timer: float = 0.0
 var _damage_flash: ColorRect
 var _damage_flash_alpha: float = 0.0
+var _storm_vignette: ColorRect
+var _storm_banner: Label
+var _storm_sfx_timer: float = 0.0
+
+var _mobility_box: HBoxContainer
+var _dash_fill: ColorRect
+var _dash_label: Label
+var _grapple_pill: ColorRect
+var _grapple_fill: ColorRect
+var _grapple_label: Label
+var _slide_fill: ColorRect
+var _slide_label: Label
+
+var _killcam_panel: PanelContainer
+var _killcam_title: Label
+var _killcam_details: Label
+var _killcam_sub: Label
+
+var _spectator_panel: PanelContainer
+var _spectator_title: Label
+var _spectator_sub: Label
 
 var _health_fill: ColorRect
 var _health_label: Label
@@ -70,6 +92,7 @@ var _zone_panel: ColorRect
 var _zone_name_label: Label
 var _zone_meta_label: Label
 var _fps_label: Label
+var _ping_label: Label
 var _discovery_banner: Label
 var _discovery_sub_label: Label
 var _discovery_timer: float = 0.0
@@ -103,6 +126,13 @@ func _build_hud() -> void:
 	_damage_flash.color = Color(0.95, 0.05, 0.05, 0.0)
 	_damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_damage_flash)
+
+	# 1b. Battle Royale Storm edge tint overlay
+	_storm_vignette = ColorRect.new()
+	_storm_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_storm_vignette.color = Color(0.62, 0.10, 0.92, 0.0)
+	_storm_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_storm_vignette)
 
 	# 2. Dynamic Crosshair
 	_crosshair_root = Control.new()
@@ -143,6 +173,18 @@ func _build_hud() -> void:
 	_match_status_label.add_theme_constant_override("outline_size", 6)
 	add_child(_match_status_label)
 
+	_storm_banner = Label.new()
+	_storm_banner.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_storm_banner.offset_top = 42
+	_storm_banner.offset_bottom = 70
+	_storm_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_storm_banner.add_theme_font_size_override("font_size", 18)
+	_storm_banner.add_theme_color_override("font_color", Color(0.88, 0.45, 1.0))
+	_storm_banner.add_theme_color_override("font_outline_color", Color.BLACK)
+	_storm_banner.add_theme_constant_override("outline_size", 5)
+	_storm_banner.visible = false
+	add_child(_storm_banner)
+
 	_streak_label = Label.new()
 	_streak_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_streak_label.offset_top = 56
@@ -168,7 +210,7 @@ func _build_hud() -> void:
 	controls.add_theme_color_override("font_color", Color(0.92, 0.94, 0.98, 0.78))
 	controls.add_theme_color_override("font_outline_color", Color.BLACK)
 	controls.add_theme_constant_override("outline_size", 4)
-	controls.text = "LMB Fire  |  RMB Aim  |  Shift Sprint\nR Reload  |  G / MMB Grenade  |  Q Cycle Grenade\n1-0/-/= / Wheel Weapons  |  E Pickup  |  F Vehicle  |  V Cam\nTab Scoreboard  |  Esc Pause / Maps"
+	controls.text = "LMB Fire  |  RMB Aim  |  Shift Sprint  |  Alt Dash  |  T Grapple  |  C Slide\nR Reload  |  G / MMB Grenade  |  Q Cycle Grenade\n1-=/[/]/Z/X/B/N / Wheel Weapons  |  E Pickup  |  F Vehicle  |  V Cam\nTab Scoreboard  |  Esc Pause / Maps"
 	add_child(controls)
 
 	_fps_label = Label.new()
@@ -176,8 +218,8 @@ func _build_hud() -> void:
 	_fps_label.anchor_right = 1.0
 	_fps_label.offset_left = -160
 	_fps_label.offset_right = -14
-	_fps_label.offset_top = 98
-	_fps_label.offset_bottom = 124
+	_fps_label.offset_top = 104
+	_fps_label.offset_bottom = 130
 	_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_fps_label.add_theme_font_size_override("font_size", 16)
 	_fps_label.add_theme_color_override("font_color", Color(0.45, 1.0, 0.55, 0.92))
@@ -185,6 +227,21 @@ func _build_hud() -> void:
 	_fps_label.add_theme_constant_override("outline_size", 4)
 	_fps_label.text = "FPS: --"
 	add_child(_fps_label)
+
+	_ping_label = Label.new()
+	_ping_label.anchor_left = 1.0
+	_ping_label.anchor_right = 1.0
+	_ping_label.offset_left = -220
+	_ping_label.offset_right = -14
+	_ping_label.offset_top = 124
+	_ping_label.offset_bottom = 148
+	_ping_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_ping_label.add_theme_font_size_override("font_size", 15)
+	_ping_label.add_theme_color_override("font_color", Color(0.55, 0.9, 1.0, 0.9))
+	_ping_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_ping_label.add_theme_constant_override("outline_size", 4)
+	_ping_label.text = ""
+	add_child(_ping_label)
 
 	# 6. Center Dead / Respawn Banner
 	_dead_banner = Label.new()
@@ -228,6 +285,37 @@ func _build_hud() -> void:
 	_health_label.add_theme_constant_override("outline_size", 6)
 	hp_bg.add_child(_health_label)
 
+	# 7b. Mobility Tech Cooldown Strip (Dash, Grapple, Crouch-Slide) above Health Bar
+	_mobility_box = HBoxContainer.new()
+	_mobility_box.anchor_left = 0.5
+	_mobility_box.anchor_right = 0.5
+	_mobility_box.anchor_top = 1.0
+	_mobility_box.anchor_bottom = 1.0
+	_mobility_box.offset_left = -220
+	_mobility_box.offset_right = 220
+	_mobility_box.offset_top = -78
+	_mobility_box.offset_bottom = -54
+	_mobility_box.add_theme_constant_override("separation", 8)
+	_mobility_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_mobility_box)
+
+	var dash_pill := _make_mobility_pill(_mobility_box, Color(0.22, 0.88, 1.0, 0.88))
+	_dash_fill = dash_pill["fill"]
+	_dash_label = dash_pill["label"]
+
+	var grap_pill := _make_mobility_pill(_mobility_box, Color(0.25, 1.0, 0.65, 0.88))
+	_grapple_pill = grap_pill["pill"]
+	_grapple_fill = grap_pill["fill"]
+	_grapple_label = grap_pill["label"]
+	_grapple_pill.visible = false
+
+	var slide_pill := _make_mobility_pill(_mobility_box, Color(1.0, 0.78, 0.22, 0.88))
+	_slide_fill = slide_pill["fill"]
+	_slide_label = slide_pill["label"]
+
+	# 7c. Killcam Elimination Card & Spectator Mode Overlay
+	_build_killcam_and_spectator_hud()
+
 	# 8. Bottom-Right Weapon, Ammo, Grenade & Hotbar Panel
 	_weapon_panel = ColorRect.new()
 	var w_panel := _weapon_panel
@@ -235,9 +323,9 @@ func _build_hud() -> void:
 	w_panel.anchor_right = 1.0
 	w_panel.anchor_top = 1.0
 	w_panel.anchor_bottom = 1.0
-	w_panel.offset_left = -496
+	w_panel.offset_left = -520
 	w_panel.offset_right = -16
-	w_panel.offset_top = -196
+	w_panel.offset_top = -222
 	w_panel.offset_bottom = -16
 	w_panel.color = Color(0.05, 0.07, 0.11, 0.72)
 	add_child(w_panel)
@@ -278,9 +366,9 @@ func _build_hud() -> void:
 	_hotbar_label = RichTextLabel.new()
 	_hotbar_label.bbcode_enabled = true
 	_hotbar_label.scroll_active = false
-	_hotbar_label.position = Vector2(16, 124)
-	_hotbar_label.size = Vector2(456, 52)
-	_hotbar_label.add_theme_font_size_override("normal_font_size", 14)
+	_hotbar_label.position = Vector2(16, 122)
+	_hotbar_label.size = Vector2(488, 78)
+	_hotbar_label.add_theme_font_size_override("normal_font_size", 13)
 	w_panel.add_child(_hotbar_label)
 
 	# 8b. Bottom-Right Vehicle Cockpit HUD Panel (replaces weapon panel while driving)
@@ -409,10 +497,10 @@ func _build_hud() -> void:
 	# 10. Tab Scoreboard / Game Over Overlay
 	_scoreboard_bg = ColorRect.new()
 	_scoreboard_bg.set_anchors_preset(Control.PRESET_CENTER)
-	_scoreboard_bg.offset_left = -300
-	_scoreboard_bg.offset_right = 300
-	_scoreboard_bg.offset_top = -240
-	_scoreboard_bg.offset_bottom = 240
+	_scoreboard_bg.offset_left = -330
+	_scoreboard_bg.offset_right = 330
+	_scoreboard_bg.offset_top = -275
+	_scoreboard_bg.offset_bottom = 275
 	_scoreboard_bg.color = Color(0.04, 0.05, 0.09, 0.90)
 	_scoreboard_bg.visible = false
 	add_child(_scoreboard_bg)
@@ -570,6 +658,119 @@ func _make_rect(parent: Node, pos: Vector2, sz: Vector2, col: Color) -> ColorRec
 	parent.add_child(r)
 	return r
 
+func _make_mobility_pill(parent: Node, col: Color) -> Dictionary:
+	var bg := ColorRect.new()
+	bg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bg.custom_minimum_size = Vector2(0, 22)
+	bg.color = Color(0.06, 0.08, 0.12, 0.78)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(bg)
+
+	var fill := ColorRect.new()
+	fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fill.color = col
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(fill)
+
+	var lbl := Label.new()
+	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.add_theme_color_override("font_color", Color.WHITE)
+	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	lbl.add_theme_constant_override("outline_size", 4)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(lbl)
+	return {"pill": bg, "fill": fill, "label": lbl}
+
+func _build_killcam_and_spectator_hud() -> void:
+	# Killcam Elimination Card
+	_killcam_panel = PanelContainer.new()
+	_killcam_panel.anchor_left = 0.5
+	_killcam_panel.anchor_right = 0.5
+	_killcam_panel.anchor_top = 1.0
+	_killcam_panel.anchor_bottom = 1.0
+	_killcam_panel.offset_left = -290
+	_killcam_panel.offset_right = 290
+	_killcam_panel.offset_top = -178
+	_killcam_panel.offset_bottom = -64
+	_killcam_panel.visible = false
+	_killcam_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ksb := StyleBoxFlat.new()
+	ksb.bg_color = Color(0.08, 0.03, 0.05, 0.88)
+	ksb.border_color = Color(1.0, 0.28, 0.22, 0.9)
+	ksb.set_border_width_all(2)
+	ksb.set_corner_radius_all(8)
+	ksb.set_content_margin_all(12)
+	_killcam_panel.add_theme_stylebox_override("panel", ksb)
+	add_child(_killcam_panel)
+
+	var kvbox := VBoxContainer.new()
+	kvbox.add_theme_constant_override("separation", 4)
+	kvbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_killcam_panel.add_child(kvbox)
+
+	_killcam_title = Label.new()
+	_killcam_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_killcam_title.add_theme_font_size_override("font_size", 24)
+	_killcam_title.add_theme_color_override("font_color", Color(1.0, 0.35, 0.28))
+	_killcam_title.add_theme_color_override("font_outline_color", Color.BLACK)
+	_killcam_title.add_theme_constant_override("outline_size", 6)
+	kvbox.add_child(_killcam_title)
+
+	_killcam_details = Label.new()
+	_killcam_details.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_killcam_details.add_theme_font_size_override("font_size", 16)
+	_killcam_details.add_theme_color_override("font_color", Color(1.0, 0.88, 0.32))
+	kvbox.add_child(_killcam_details)
+
+	_killcam_sub = Label.new()
+	_killcam_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_killcam_sub.add_theme_font_size_override("font_size", 14)
+	_killcam_sub.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96))
+	kvbox.add_child(_killcam_sub)
+
+	# Spectator Mode Bar
+	_spectator_panel = PanelContainer.new()
+	_spectator_panel.anchor_left = 0.5
+	_spectator_panel.anchor_right = 0.5
+	_spectator_panel.anchor_top = 1.0
+	_spectator_panel.anchor_bottom = 1.0
+	_spectator_panel.offset_left = -330
+	_spectator_panel.offset_right = 330
+	_spectator_panel.offset_top = -132
+	_spectator_panel.offset_bottom = -56
+	_spectator_panel.visible = false
+	_spectator_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ssb := StyleBoxFlat.new()
+	ssb.bg_color = Color(0.04, 0.06, 0.11, 0.86)
+	ssb.border_color = Color(0.28, 0.88, 1.0, 0.85)
+	ssb.set_border_width_all(2)
+	ssb.set_corner_radius_all(8)
+	ssb.set_content_margin_all(10)
+	_spectator_panel.add_theme_stylebox_override("panel", ssb)
+	add_child(_spectator_panel)
+
+	var svbox := VBoxContainer.new()
+	svbox.add_theme_constant_override("separation", 4)
+	svbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_spectator_panel.add_child(svbox)
+
+	_spectator_title = Label.new()
+	_spectator_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_spectator_title.add_theme_font_size_override("font_size", 20)
+	_spectator_title.add_theme_color_override("font_color", Color(0.38, 0.94, 1.0))
+	_spectator_title.add_theme_color_override("font_outline_color", Color.BLACK)
+	_spectator_title.add_theme_constant_override("outline_size", 5)
+	svbox.add_child(_spectator_title)
+
+	_spectator_sub = Label.new()
+	_spectator_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_spectator_sub.add_theme_font_size_override("font_size", 14)
+	_spectator_sub.add_theme_color_override("font_color", Color(0.84, 0.9, 0.98))
+	svbox.add_child(_spectator_sub)
+
 func set_reticule_state(state: String) -> void:
 	_reticule_state = state
 
@@ -591,15 +792,55 @@ func _physics_process(delta: float) -> void:
 		_cached_health_text = hp_txt
 		_health_label.text = hp_txt
 
-	# Dead banner
+	# Killcam & Spectator overlays (replace plain dead banner)
 	if player.dead:
-		_dead_banner.visible = true
-		if Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH:
-			_dead_banner.text = "ELIMINATED! Respawning in %.1fs..." % maxf(player.respawn_timer, 0.0)
+		_dead_banner.visible = false
+		if player_controller.killcam_active:
+			_killcam_panel.visible = true
+			_spectator_panel.visible = false
+			var info: Dictionary = player_controller.killcam_info
+			var is_self := bool(info.get("self_kill", false))
+			var kname: String = str(info.get("killer_name", "Unknown"))
+			var wname: String = str(info.get("weapon_name", "Weapon"))
+			if is_self:
+				_killcam_title.text = "SELF-ELIMINATION"
+				_killcam_details.text = "[%s]" % wname
+			else:
+				_killcam_title.text = "ELIMINATED BY %s" % kname.to_upper()
+				_killcam_details.text = "[%s]   •   %dm away   •   Killer HP: %d / %d" % [wname, int(info.get("distance_m", 0)), int(info.get("killer_hp", 0)), int(Game.max_health)]
+			if Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH or Game.active_game_type == Game.GAME_TYPES.TEAM_DEATH_MATCH:
+				_killcam_sub.text = "KILLCAM  •  Respawning in %.1fs..." % maxf(player.respawn_timer, 0.0)
+			else:
+				_killcam_sub.text = "KILLCAM  •  Spectator Mode in %.1fs  (Press LMB / Space to skip)" % maxf(player_controller.killcam_timer, 0.0)
+		elif player_controller.is_spectating:
+			_killcam_panel.visible = false
+			_spectator_panel.visible = true
+			var tgt := player_controller.get_spectate_target()
+			var alive_cnt := 0
+			if Game.players != null:
+				for node in Game.players.get_children():
+					if node is Player and not node.dead:
+						alive_cnt += 1
+			var cam_mode := "1st-Person POV" if player_controller.spectate_first_person else "3rd-Person Orbit"
+			if tgt != null:
+				var tw_name: String = WeaponDB.get_weapon(tgt.equipped_weapon)["name"]
+				var veh_tag := ("  •  Driving %s" % tgt.current_vehicle.spec["short_name"]) if (tgt.in_vehicle and tgt.current_vehicle != null) else ""
+				_spectator_title.text = "SPECTATING: %s  •  HP %d/%d  •  %s%s  •  %d Kills" % [tgt.peer_name, maxi(int(ceil(tgt.health)), 0), int(Game.max_health), tw_name, veh_tag, tgt.score]
+			else:
+				_spectator_title.text = "SPECTATING ARENA"
+			_spectator_sub.text = "[LMB / RMB] Switch Fighter   |   [V] %s   |   Alive: %d" % [cam_mode, alive_cnt]
 		else:
-			_dead_banner.text = "ELIMINATED! Waiting for round end..."
+			_killcam_panel.visible = false
+			_spectator_panel.visible = false
+			_dead_banner.visible = true
+			_dead_banner.text = "ELIMINATED!"
 	else:
 		_dead_banner.visible = false
+		_killcam_panel.visible = false
+		_spectator_panel.visible = false
+
+	# Battle Royale Storm vignette & banner
+	_update_storm_hud(delta)
 
 	# Pause menu visibility (toggled when Esc releases mouse cursor)
 	if _pause_panel != null:
@@ -634,9 +875,13 @@ func _physics_process(delta: float) -> void:
 	# Vehicle vs Infantry HUD Panel toggle
 	var driving := player.in_vehicle and player.current_vehicle != null and is_instance_valid(player.current_vehicle)
 	if _weapon_panel != null:
-		_weapon_panel.visible = not driving
+		_weapon_panel.visible = not driving and not player.dead
 	if _vehicle_panel != null:
-		_vehicle_panel.visible = driving
+		_vehicle_panel.visible = driving and not player.dead
+	if _mobility_box != null:
+		_mobility_box.visible = not driving and not player.dead
+		if _mobility_box.visible:
+			_update_mobility_hud()
 	if _vehicle_prompt_label != null:
 		var nv := player_controller.nearby_vehicle
 		if not driving and not player.dead and nv != null and is_instance_valid(nv) and not nv.destroyed and not nv.is_occupied():
@@ -699,7 +944,7 @@ func _physics_process(delta: float) -> void:
 		_cached_grenade_text = gtxt
 		_grenade_label.text = gtxt
 
-	# 2-row 12-weapon hotbar — only re-parses BBCode when equipped/owned weapons change!
+	# 3-row 18-weapon hotbar — only re-parses BBCode when equipped/owned weapons change!
 	var owned_mask := 0
 	for k in player.owned_weapons.keys():
 		owned_mask |= (1 << int(k))
@@ -709,7 +954,7 @@ func _physics_process(delta: float) -> void:
 		var hb := ""
 		var wcount := WeaponDB.get_weapon_count()
 		for wid in range(wcount):
-			if wid == 6:
+			if wid > 0 and wid % 6 == 0:
 				hb += "\n"
 			var wshort: String = WeaponDB.get_weapon(wid)["short_name"]
 			var klabel := WeaponDB.get_weapon_key_label(wid)
@@ -744,12 +989,25 @@ func _physics_process(delta: float) -> void:
 			_discovery_banner.modulate.a = a
 			_discovery_sub_label.modulate.a = a
 
-	# FPS counter (2 Hz)
+	# FPS & Network Ping counter (~2.5 Hz)
 	_fps_timer += delta
 	if _fps_timer >= 0.4:
 		_fps_timer = 0.0
 		if _fps_label != null:
 			_fps_label.text = "FPS: %d" % Engine.get_frames_per_second()
+		if _ping_label != null:
+			if Game.is_online_client():
+				var ping_ms := Game.get_local_ping_ms()
+				var jit_ms := Game.net_metrics.get_local_jitter_ms()
+				_ping_label.text = "PING: %d ms (±%dms)" % [ping_ms, jit_ms]
+				var pcol := Color(0.42, 1.0, 0.55, 0.92) if ping_ms < 65 else (Color(1.0, 0.85, 0.25, 0.95) if ping_ms < 130 else Color(1.0, 0.32, 0.25, 0.95))
+				_ping_label.add_theme_color_override("font_color", pcol)
+			elif Game.is_offline_solo:
+				_ping_label.text = "SOLO + BOTS"
+				_ping_label.add_theme_color_override("font_color", Color(0.65, 0.82, 0.95, 0.8))
+			else:
+				_ping_label.text = "HOST (0 ms)"
+				_ping_label.add_theme_color_override("font_color", Color(0.45, 1.0, 0.55, 0.92))
 
 	# Throttled 10 Hz updates: match status, terrain altitude/compass/landmarks, and scoreboard
 	_hud_slow_timer += delta
@@ -764,6 +1022,11 @@ func _physics_process(delta: float) -> void:
 		var map_label: String = Game.get_active_map_info()["name"].to_upper()
 		if Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH:
 			status_txt = "%s  •  DEATHMATCH (First to %d)  |  Your Kills: %d" % [map_label, Game.max_score, player.score]
+		elif Game.active_game_type == Game.GAME_TYPES.TEAM_DEATH_MATCH:
+			var blue_sc: int = int(Game.team_scores.get(Game.Team.BLUE, 0))
+			var red_sc: int = int(Game.team_scores.get(Game.Team.RED, 0))
+			var my_team := Game.get_team_name(player.team_id)
+			status_txt = "BLUE %d  vs  %d RED   •   %s TDM (First to %d)  |  [%s] Your Kills: %d" % [blue_sc, red_sc, map_label, Game.tdm_max_score, my_team, player.score]
 		else:
 			var alive := 0
 			if Game.players != null:
@@ -780,6 +1043,84 @@ func _physics_process(delta: float) -> void:
 		if show_board:
 			_populate_scoreboard(is_over)
 			_scoreboard_bg.visible = true
+
+func _update_mobility_hud() -> void:
+	# Dash pill
+	var d_ready := player.dash_cooldown <= 0.01
+	var d_ratio := 1.0 if d_ready else clampf(1.0 - (player.dash_cooldown / Player.DASH_COOLDOWN), 0.0, 1.0)
+	_dash_fill.anchor_right = d_ratio
+	_dash_fill.color = Color(0.20, 0.86, 1.0, 0.88) if d_ready else Color(0.28, 0.42, 0.55, 0.72)
+	_dash_label.text = "[ALT] DASH" if d_ready else "DASH %.1fs" % player.dash_cooldown
+
+	# Grapple pill (hidden until picked up; remains visible while active on last charge)
+	var show_grapple := player.is_grappling or player.grapple_charges > 0
+	_grapple_pill.visible = show_grapple
+	if show_grapple:
+		if player.is_grappling:
+			_grapple_fill.anchor_right = 1.0
+			_grapple_fill.color = Color(0.22, 1.0, 0.52, 0.95)
+			_grapple_label.text = "GRAPPLE [SPACE: BOOST]"
+		else:
+			var g_ready := player.grapple_cooldown <= 0.01
+			var g_ratio := 1.0 if g_ready else clampf(1.0 - (player.grapple_cooldown / Player.GRAPPLE_COOLDOWN), 0.0, 1.0)
+			_grapple_fill.anchor_right = g_ratio
+			_grapple_fill.color = Color(0.24, 0.96, 0.72, 0.88) if g_ready else Color(0.26, 0.45, 0.42, 0.72)
+			_grapple_label.text = "[T] GRAPPLE (%d)" % player.grapple_charges if g_ready else "GRAPPLE %.1fs (%d)" % [player.grapple_cooldown, player.grapple_charges]
+
+	# Slide pill
+	if player.is_sliding:
+		_slide_fill.anchor_right = 1.0
+		_slide_fill.color = Color(1.0, 0.82, 0.16, 0.95)
+		_slide_label.text = "SLIDING!"
+	else:
+		var s_ready := player.slide_cooldown <= 0.01
+		var s_ratio := 1.0 if s_ready else clampf(1.0 - (player.slide_cooldown / Player.SLIDE_COOLDOWN), 0.0, 1.0)
+		_slide_fill.anchor_right = s_ratio
+		_slide_fill.color = Color(1.0, 0.72, 0.20, 0.85) if s_ready else Color(0.45, 0.36, 0.22, 0.72)
+		_slide_label.text = "[C] SLIDE"
+
+func _update_storm_hud(delta: float) -> void:
+	var sz = Game.storm_zone
+	if sz == null or not is_instance_valid(sz) or not sz.active:
+		if _storm_banner != null:
+			_storm_banner.visible = false
+		if _storm_vignette != null:
+			_storm_vignette.color.a = 0.0
+		return
+
+	_storm_banner.visible = true
+	var check_pos := player.global_position
+	if player.dead and player_controller.is_spectating:
+		var st := player_controller.get_spectate_target()
+		if st != null:
+			check_pos = st.global_position
+
+	var in_storm: bool = sz.is_point_in_storm(check_pos) and not player.spawning
+	if in_storm and not player.dead:
+		var pulse := 0.16 + 0.08 * sin(Time.get_ticks_msec() * 0.008)
+		_storm_vignette.color.a = lerpf(_storm_vignette.color.a, pulse, minf(delta * 8.0, 1.0))
+		_storm_sfx_timer += delta
+		if _storm_sfx_timer >= 1.0:
+			_storm_sfx_timer = 0.0
+			SoundFX.play_2d(self, "storm_tick", -8.0, 0.04)
+		var dist_m := int(ceil(sz.get_distance_to_safe(check_pos)))
+		_storm_banner.text = "IN THE STORM! (%d DPS)  •  MOVE %dm TO SAFE ZONE!" % [int(sz.current_dps), dist_m]
+		_storm_banner.add_theme_color_override("font_color", Color(1.0, 0.28, 0.92))
+	else:
+		_storm_vignette.color.a = lerpf(_storm_vignette.color.a, 0.0, minf(delta * 6.0, 1.0))
+		var secs := int(ceil(sz.phase_timer))
+		var mm := secs / 60
+		var ss := secs % 60
+		var pnum: int = mini(int(sz.phase_index) + 1, StormZone.PHASES.size())
+		if sz.is_shrinking:
+			_storm_banner.text = "STORM PHASE %d SHRINKING!  (%d:%02d  •  %d DPS)" % [pnum, mm, ss, int(sz.current_dps)]
+			_storm_banner.add_theme_color_override("font_color", Color(1.0, 0.42, 0.96))
+		elif int(sz.phase_index) >= StormZone.PHASES.size():
+			_storm_banner.text = "FINAL STORM COLLAPSE!  (%d DPS)" % int(sz.current_dps)
+			_storm_banner.add_theme_color_override("font_color", Color(1.0, 0.24, 0.62))
+		else:
+			_storm_banner.text = "STORM PHASE %d  •  CLOSING IN %d:%02d  (Safe Radius: %dm)" % [pnum, mm, ss, int(round(sz.current_radius))]
+			_storm_banner.add_theme_color_override("font_color", Color(0.55, 0.90, 1.0))
 
 func _on_hit_confirmed(shooter_id: int, target_id: int, _damage: float, is_crit: bool, killed: bool) -> void:
 	if player == null or shooter_id != player.peer_id or target_id == player.peer_id:
@@ -802,6 +1143,12 @@ func _on_player_died(killed_id: int, killer_id: int, weapon_name: String) -> voi
 	var killer := Game.get_player_name(killer_id)
 	if killed_id == killer_id:
 		_kill_feed.append_text("[b][color=#ffaa44]%s[/color][/b] blew themselves up with [color=#ffdd55][%s][/color]!\n" % [killed, weapon_name])
+	elif Game.is_team_mode():
+		var kp := Game.get_player(killer_id)
+		var vp := Game.get_player(killed_id)
+		var kcol := "#44aaff" if (kp != null and kp.team_id == Game.Team.BLUE) else "#ff5544"
+		var vcol := "#44aaff" if (vp != null and vp.team_id == Game.Team.BLUE) else "#ff5544"
+		_kill_feed.append_text("[b][color=%s]%s[/color][/b] eliminated [b][color=%s]%s[/color][/b] with [color=#ffdd55][%s][/color]\n" % [kcol, killer, vcol, killed, weapon_name])
 	else:
 		_kill_feed.append_text(KILL_FEED_SAYINGS.pick_random() % [killer, killed, weapon_name])
 	_kill_feed_timer = KILL_FEED_DURATION
@@ -867,6 +1214,44 @@ func _update_exploration_hud() -> void:
 func _populate_scoreboard(is_over: bool) -> void:
 	_scoreboard_text.clear()
 	var map_name: String = Game.get_active_map_info()["name"].to_upper()
+	if Game.is_team_mode():
+		var blue_sc: int = int(Game.team_scores.get(Game.Team.BLUE, 0))
+		var red_sc: int = int(Game.team_scores.get(Game.Team.RED, 0))
+		if is_over:
+			var win_hdr := "[color=#44aaff]BLUE TEAM VICTORY![/color]" if blue_sc > red_sc else ("[color=#ff5544]RED TEAM VICTORY![/color]" if red_sc > blue_sc else "[color=#ffdd44]MATCH DRAW![/color]")
+			_scoreboard_text.append_text("[center][b][font_size=28]%s[/font_size][/b]\n[color=#a8b8d0][font_size=15]%s  •  BLUE %d — %d RED[/font_size][/color][/center]\n\n" % [win_hdr, map_name, blue_sc, red_sc])
+		else:
+			_scoreboard_text.append_text("[center][b][color=#44aaff][font_size=24]BLUE %d[/font_size][/color]  [color=#ffffff]vs[/color]  [color=#ff5544][font_size=24]%d RED[/font_size][/color][/b]\n[color=#a8b8d0][font_size=14]%s  •  TEAM DEATHMATCH (First to %d)[/font_size][/color][/center]\n\n" % [blue_sc, red_sc, map_name, Game.tdm_max_score])
+		if Game.players == null:
+			return
+		var blue_list: Array = []
+		var red_list: Array = []
+		for p in Game.players.get_children():
+			if p is Player:
+				if p.team_id == Game.Team.RED:
+					red_list.append(p)
+				else:
+					blue_list.append(p)
+		blue_list.sort_custom(func(a, b): return a.score > b.score)
+		red_list.sort_custom(func(a, b): return a.score > b.score)
+		_scoreboard_text.append_text("[b][color=#44aaff]BLUE TEAM (%d)[/color][/b]\n" % blue_sc)
+		for idx in range(blue_list.size()):
+			var p: Player = blue_list[idx]
+			var tag := " [color=#55ff88](YOU)[/color]" if p == player else ""
+			var status := " [color=#888888][DEAD][/color]" if p.dead else ""
+			var pms := Game.get_peer_ping_ms(p.peer_id)
+			var ping_tag := " [color=#88c8ff][%dms][/color]" % pms if pms >= 0 else ""
+			_scoreboard_text.append_text("  [font_size=17][b]%d.[/b] [color=#77ccff]%s[/color]%s%s%s  —  [b]%d[/b] kills[/font_size]\n" % [idx + 1, p.peer_name, tag, ping_tag, status, p.score])
+		_scoreboard_text.append_text("\n[b][color=#ff5544]RED TEAM (%d)[/color][/b]\n" % red_sc)
+		for idx in range(red_list.size()):
+			var p: Player = red_list[idx]
+			var tag := " [color=#55ff88](YOU)[/color]" if p == player else ""
+			var status := " [color=#888888][DEAD][/color]" if p.dead else ""
+			var pms := Game.get_peer_ping_ms(p.peer_id)
+			var ping_tag := " [color=#88c8ff][%dms][/color]" % pms if pms >= 0 else ""
+			_scoreboard_text.append_text("  [font_size=17][b]%d.[/b] [color=#ff8877]%s[/color]%s%s%s  —  [b]%d[/b] kills[/font_size]\n" % [idx + 1, p.peer_name, tag, ping_tag, status, p.score])
+		return
+
 	if is_over:
 		_scoreboard_text.append_text("[center][b][color=#ffdd44][font_size=30]MATCH OVER![/font_size][/color][/b]\n[color=#a8b8d0][font_size=16]%s[/font_size][/color][/center]\n\n" % map_name)
 	else:
@@ -883,4 +1268,6 @@ func _populate_scoreboard(is_over: bool) -> void:
 		var p: Player = list[idx]
 		var tag := " [color=#55ff88](YOU)[/color]" if p == player else ""
 		var status := " [color=#888888][DEAD][/color]" if p.dead else ""
-		_scoreboard_text.append_text("[b]%d.[/b] [color=#ff8866]%s[/color]%s%s  —  [b]%d[/b] kills\n" % [idx + 1, p.peer_name, tag, status, p.score])
+		var pms := Game.get_peer_ping_ms(p.peer_id)
+		var ping_tag := " [color=#88c8ff][%dms][/color]" % pms if pms >= 0 else ""
+		_scoreboard_text.append_text("[b]%d.[/b] [color=#ff8866]%s[/color]%s%s%s  —  [b]%d[/b] kills\n" % [idx + 1, p.peer_name, tag, ping_tag, status, p.score])

@@ -7,7 +7,7 @@ const RESPAWN_DELAY = 18.0
 @export var sync_pos = Vector3.ZERO
 @export var sync_rot = Vector3.ZERO
 
-@export var pickup_type: String = "weapon" # "weapon", "health", "ammo"
+@export var pickup_type: String = "weapon" # "weapon", "health", "ammo", "grapple"
 @export var weapon_id: int = WeaponDB.WeaponId.ASSAULT_RIFLE
 @export var skin: Color = Color(1, 1, 1)
 
@@ -64,11 +64,13 @@ func _ready() -> void:
 	add_to_group("items")
 	_bob_time = randf_range(0.0, TAU)
 
-	# Hide legacy guitar mesh if present and build procedural pickup mesh
 	if has_node("MeshInstance3D"):
 		$MeshInstance3D.visible = false
 
-	# If placed in map.tscn as legacy "guitar", convert deterministically into diverse shooter weapons!
+	if item_id <= 0:
+		item_id = Game.new_item_id()
+		name = str(item_id)
+
 	if item_name == "guitar" or item_name == "":
 		pickup_type = "weapon"
 		var idx := maxi(item_id, 1)
@@ -78,10 +80,6 @@ func _ready() -> void:
 	_build_visual()
 	_update_label()
 
-	if is_multiplayer_authority():
-		if item_id <= 0:
-			item_id = Game.new_item_id()
-			name = str(item_id)
 	og_pos = global_position
 	sync_pos = global_position
 
@@ -98,7 +96,6 @@ func _build_visual() -> void:
 	model.position = Vector3(0, 0.75, 0)
 	_visual_root.add_child(model)
 
-	# Glowing halo ring beneath pickup so it stands out on terrain
 	var ring := MeshInstance3D.new()
 	ring.mesh = _get_ring_mesh()
 	var glow_col: Color
@@ -106,6 +103,8 @@ func _build_visual() -> void:
 		glow_col = Color(0.2, 1.0, 0.35, 0.75)
 	elif pickup_type == "ammo":
 		glow_col = Color(1.0, 0.85, 0.15, 0.75)
+	elif pickup_type == "grapple":
+		glow_col = Color(0.22, 0.96, 0.78, 0.82)
 	else:
 		glow_col = WeaponDB.get_weapon(weapon_id)["accent"]
 		glow_col.a = 0.78
@@ -124,6 +123,8 @@ func _update_label() -> void:
 		display_name = "Medkit (+50 HP)"
 	elif pickup_type == "ammo":
 		display_name = "Ammo & Grenades Crate"
+	elif pickup_type == "grapple":
+		display_name = "Grapple Hook (x%d)" % Player.GRAPPLE_CHARGES_PER_PICKUP
 	$Label3D.text = "[%s] %s" % [Game.pickup_key, display_name]
 
 func _physics_process(delta: float) -> void:
@@ -138,32 +139,34 @@ func _physics_process(delta: float) -> void:
 			_visual_root.rotation.y += delta * 1.4
 			_visual_root.position.y = sin(_bob_time * 2.6) * 0.18
 
-	if is_multiplayer_authority():
-		if taken and Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH:
-			_respawn_timer += delta
-			if _respawn_timer >= RESPAWN_DELAY:
-				_respawn_timer = 0.0
-				taken = false
-		if not taken and not _settled:
-			if not is_on_floor():
-				velocity.y -= GRAVITY * delta
-				move_and_slide()
-				sync_pos = global_position
-				sync_rot = rotation_degrees
-			else:
-				velocity.y = 0.0
-				_settled = true
-				sync_pos = global_position
-	else:
-		if global_position.distance_squared_to(sync_pos) > 0.0004:
-			global_position = global_position.lerp(sync_pos, 0.25)
-			rotation_degrees = rotation_degrees.lerp(sync_rot, 0.4)
+	# Server-authoritative Deathmatch / TDM pickup respawn
+	if Game.is_match_authority() and taken and (Game.active_game_type == Game.GAME_TYPES.DEATH_MATCH or Game.active_game_type == Game.GAME_TYPES.TEAM_DEATH_MATCH):
+		_respawn_timer += delta
+		if _respawn_timer >= RESPAWN_DELAY:
+			_respawn_timer = 0.0
+			Game.server_respawn_item(item_id)
+
+	# Deterministic local floor settling (identical terrain across server & clients)
+	if not taken and not _settled:
+		if not is_on_floor():
+			velocity.y -= GRAVITY * delta
+			move_and_slide()
+			sync_pos = global_position
+		else:
+			velocity.y = 0.0
+			_settled = true
+			sync_pos = global_position
 
 	if _label != null and _label.visible:
 		_label.global_position = global_position + Vector3.UP * 2.1
 
 func mark_taken() -> void:
 	taken = true
+	_respawn_timer = 0.0
+	hide_label()
+
+func mark_available() -> void:
+	taken = false
 	_respawn_timer = 0.0
 
 func hide_label() -> void:

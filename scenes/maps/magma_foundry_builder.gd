@@ -174,11 +174,16 @@ func _build_central_crucible() -> void:
 	_add_light(Vector3(0.0, 3.0, 0.0), Color(1.0, 0.36, 0.06), 5.0, 34.0)
 	_add_light(Vector3(0.0, 16.0, 0.0), Color(1.0, 0.55, 0.12), 4.0, 28.0)
 
-	_reg_pickup("weapon", WeaponDB.WeaponId.RAILGUN, Vector3(0.0, 20.6, 0.0))
+	_reg_pickup("weapon", WeaponDB.WeaponId.BFG_CANNON, Vector3(0.0, 20.6, 0.0))
 	_reg_pickup("weapon", WeaponDB.WeaponId.FLAMETHROWER, Vector3(0.0, 12.6, -14.5))
-	_reg_pickup("weapon", WeaponDB.WeaponId.QUAD_ROCKET, Vector3(0.0, 12.6, 14.5))
+	_reg_pickup("weapon", WeaponDB.WeaponId.GRAVITY_CANNON, Vector3(0.0, 12.6, 14.5))
+	_reg_pickup("weapon", WeaponDB.WeaponId.SAWBLADE_LAUNCHER, Vector3(0.0, 0.6, 10.0))
+	_reg_pickup("weapon", WeaponDB.WeaponId.DOUBLE_BARREL, Vector3(-10.0, 0.6, -8.0))
+	_reg_pickup("weapon", WeaponDB.WeaponId.HAND_CANNON, Vector3(10.0, 0.6, 8.0))
+	_reg_pickup("weapon", WeaponDB.WeaponId.BURST_RIFLE, Vector3(10.0, 0.6, -8.0))
 	_reg_pickup("health", 0, Vector3(-14.0, 0.6, 0.0))
 	_reg_pickup("ammo", 0, Vector3(14.0, 0.6, 0.0))
+	_reg_pickup("grapple", 0, Vector3(0.0, 0.6, -10.0))
 	_reg_barrel(Vector3(-12.0, 0.0, 12.0))
 	_reg_barrel(Vector3(12.0, 0.0, -12.0))
 	_reg_barrel(Vector3(-12.0, 12.0, -14.5))
@@ -223,6 +228,7 @@ func _build_blast_furnace() -> void:
 	_reg_pickup("weapon", WeaponDB.WeaponId.ROCKET_LAUNCHER, Vector3(cx - 12.0, y0 + 0.6, cz - 6.0))
 	_reg_pickup("health", 0, Vector3(cx + 12.0, y0 + 0.6, cz - 6.0))
 	_reg_pickup("ammo", 0, Vector3(cx, y0 + 0.6, cz + 8.0))
+	_reg_pickup("grapple", 0, Vector3(cx - 7.0, y0 + 0.6, cz + 8.0))
 	_reg_barrel(Vector3(cx - 6.0, y0, cz + 6.0))
 	_reg_barrel(Vector3(cx + 6.0, y0, cz + 6.0))
 
@@ -264,6 +270,7 @@ func _build_ore_refinery() -> void:
 	_reg_pickup("weapon", WeaponDB.WeaponId.SHOTGUN, Vector3(cx, y0 + 0.6, cz - 3.0))
 	_reg_pickup("health", 0, Vector3(cx - 12.0, y0 + 0.6, cz - 2.0))
 	_reg_pickup("ammo", 0, Vector3(cx + 12.0, y0 + 0.6, cz - 2.0))
+	_reg_pickup("grapple", 0, Vector3(cx, y0 + 0.6, cz + 6.0))
 	_reg_barrel(Vector3(cx, y0, cz + 1.0))
 	_reg_barrel(Vector3(cx - 6.0, y1, cz + 9.0))
 
@@ -303,6 +310,7 @@ func _build_obsidian_ridge() -> void:
 	_reg_pickup("weapon", WeaponDB.WeaponId.TESLA_CANNON, Vector3(cx - 5.0, y0 + 0.6, cz))
 	_reg_pickup("health", 0, Vector3(cx + 6.0, y1 + 0.6, cz - 10.0))
 	_reg_pickup("ammo", 0, Vector3(cx + 6.0, y1 + 0.6, cz + 10.0))
+	_reg_pickup("grapple", 0, Vector3(cx + 6.0, y1 + 0.6, cz + 5.0))
 	_reg_barrel(Vector3(cx - 9.0, y0, cz - 4.0))
 	_reg_barrel(Vector3(cx + 2.0, y1, cz + 4.0))
 

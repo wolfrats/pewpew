@@ -162,12 +162,17 @@ func _build_helipad_nexus() -> void:
 	_add_light(Vector3(0.0, 5.0, 0.0), Color(0.25, 0.88, 1.0), 4.5, 32.0)
 	_add_light(Vector3(0.0, 15.0, -14.0), Color(1.0, 0.3, 0.85), 3.8, 26.0)
 
-	_reg_pickup("weapon", WeaponDB.WeaponId.RAILGUN, Vector3(0.0, 20.1, -14.0))
+	_reg_pickup("weapon", WeaponDB.WeaponId.BFG_CANNON, Vector3(0.0, 20.1, -14.0))
 	_reg_pickup("weapon", WeaponDB.WeaponId.QUAD_ROCKET, Vector3(0.0, 11.6, 14.0))
-	_reg_pickup("weapon", WeaponDB.WeaponId.PLASMA_RIFLE, Vector3(-14.0, 11.6, 0.0))
+	_reg_pickup("weapon", WeaponDB.WeaponId.GRAVITY_CANNON, Vector3(-14.0, 11.6, 0.0))
 	_reg_pickup("weapon", WeaponDB.WeaponId.TESLA_CANNON, Vector3(14.0, 11.6, 0.0))
+	_reg_pickup("weapon", WeaponDB.WeaponId.SAWBLADE_LAUNCHER, Vector3(0.0, 0.6, -10.0))
+	_reg_pickup("weapon", WeaponDB.WeaponId.DOUBLE_BARREL, Vector3(-8.0, 0.6, 8.0))
+	_reg_pickup("weapon", WeaponDB.WeaponId.HAND_CANNON, Vector3(8.0, 0.6, -8.0))
+	_reg_pickup("weapon", WeaponDB.WeaponId.BURST_RIFLE, Vector3(8.0, 0.6, 8.0))
 	_reg_pickup("health", 0, Vector3(-10.0, 0.6, 0.0))
 	_reg_pickup("ammo", 0, Vector3(10.0, 0.6, 0.0))
+	_reg_pickup("grapple", 0, Vector3(0.0, 0.6, 10.0))
 
 	_reg_barrel(Vector3(-8.5, 0.0, -8.5))
 	_reg_barrel(Vector3(8.5, 0.0, 8.5))
@@ -249,6 +254,7 @@ func _build_north_penthouse() -> void:
 	_reg_pickup("weapon", WeaponDB.WeaponId.SMG, Vector3(cx + 7.5, y0 + 0.6, cz + 6.0))
 	_reg_pickup("health", 0, Vector3(cx, y0 + 0.6, cz - 6.0))
 	_reg_pickup("ammo", 0, Vector3(cx + 7.5, y1 + 0.6, cz - 5.0))
+	_reg_pickup("grapple", 0, Vector3(cx - 7.5, y0 + 0.6, cz + 6.0))
 	_reg_barrel(Vector3(cx - 6.0, y0, cz + 7.0))
 	_reg_barrel(Vector3(cx + 6.0, y0, cz + 7.0))
 
@@ -297,6 +303,7 @@ func _build_south_cargo_airdock() -> void:
 	_reg_pickup("weapon", WeaponDB.WeaponId.SHOTGUN, Vector3(cx - 11.0, y0 + 0.6, cz + 2.0))
 	_reg_pickup("weapon", WeaponDB.WeaponId.GRENADE_LAUNCHER, Vector3(cx + 11.0, y0 + 0.6, cz + 2.0))
 	_reg_pickup("health", 0, Vector3(cx, y0 + 0.6, cz - 5.0))
+	_reg_pickup("grapple", 0, Vector3(cx, y0 + 0.6, cz + 6.0))
 	_reg_barrel(Vector3(cx - 5.5, y0, cz + 5.0))
 	_reg_barrel(Vector3(cx + 5.5, y0, cz + 5.0))
 
@@ -400,6 +407,7 @@ func _build_west_club_overdrive() -> void:
 	_reg_pickup("weapon", WeaponDB.WeaponId.PLASMA_RIFLE, Vector3(cx + 9.0, y1 + 0.6, cz - 8.0))
 	_reg_pickup("health", 0, Vector3(cx + 3.0, y0 + 0.6, cz - 12.0))
 	_reg_pickup("ammo", 0, Vector3(cx + 3.0, y0 + 0.6, cz + 12.0))
+	_reg_pickup("grapple", 0, Vector3(cx + 4.0, y0 + 0.6, cz))
 	_reg_barrel(Vector3(cx + 4.0, y0, cz - 6.0))
 	_reg_barrel(Vector3(cx + 4.0, y0, cz + 6.0))
 

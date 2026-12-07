@@ -81,39 +81,30 @@ func _build_visual() -> void:
 		_visual.add_child(band)
 
 func take_damage(amount: float, from_id: int) -> void:
-	if exploded:
-		return
-	hp -= amount
-	ShooterVFX.spawn_impact_sparks(get_parent(), global_position + Vector3.UP * 0.9, Vector3.UP, Color(1.0, 0.6, 0.1), 5)
-	if hp <= 0.0:
-		_trigger_detonate(from_id)
+	if Game.is_match_authority():
+		Game.server_damage_barrel(self, amount, from_id)
 
-func _trigger_detonate(from_id: int) -> void:
-	if exploded:
-		return
+func play_hit_sparks() -> void:
+	if DisplayServer.get_name() != "headless" and get_parent() != null:
+		ShooterVFX.spawn_impact_sparks(get_parent(), global_position + Vector3.UP * 0.9, Vector3.UP, Color(1.0, 0.6, 0.1), 5)
+
+func play_detonate_effects() -> void:
 	exploded = true
-	# Brief delay makes chain reactions cascade cinematically!
-	get_tree().create_timer(0.11).timeout.connect(func():
-		if not is_instance_valid(self):
-			return
+	if DisplayServer.get_name() != "headless" and get_parent() != null:
 		var blast_pos := global_position + Vector3.UP * 0.85
 		ShooterVFX.spawn_explosion(get_parent(), blast_pos, BLAST_RADIUS, Color(1.0, 0.32, 0.05))
 		SoundFX.play_3d(get_parent(), "explosion", blast_pos, 3.0, 0.15, 240.0)
-		if _visual:
-			_visual.visible = false
-		if _col:
-			_col.set_deferred("disabled", true)
-		if multiplayer.is_server() or Game.is_offline_solo:
-			Game.apply_explosion_damage(blast_pos, BLAST_RADIUS, BLAST_DAMAGE, BLAST_KNOCKBACK, from_id, "Explosive Barrel")
-		get_tree().create_timer(RESPAWN_TIME).timeout.connect(_respawn)
-	)
+	set_exploded_visual_state(true)
 
-func _respawn() -> void:
+func set_exploded_visual_state(is_exploded: bool) -> void:
+	exploded = is_exploded
+	if _visual != null:
+		_visual.visible = not is_exploded
+	if _col != null:
+		_col.set_deferred("disabled", is_exploded)
+
+func respawn_barrel() -> void:
 	if not is_instance_valid(self):
 		return
 	hp = MAX_HP
-	exploded = false
-	if _visual:
-		_visual.visible = true
-	if _col:
-		_col.set_deferred("disabled", false)
+	set_exploded_visual_state(false)

@@ -1,7 +1,7 @@
 class_name Vehicle
 extends CharacterBody3D
 
-const SYNC_INTERVAL: float = 0.05
+const SYNC_INTERVAL: float = 0.05 # 20 Hz compact driver -> server upload
 
 var vehicle_id: int = 0
 var vehicle_type: int = VehicleDB.VehicleType.BUGGY
@@ -54,19 +54,15 @@ var _ram_cooldowns: Dictionary = {}
 var _damage_smoke_timer: float = 0.0
 var _boost_sfx_cooldown: float = 0.0
 var _sync_timer: float = 0.0
+var _upload_seq: int = 0
 var _visual_pitch: float = 0.0
 var _visual_roll: float = 0.0
 var _hover_bob: float = 0.0
 var _barrel_kick: float = 0.0
 var _turret_pitch_base_z: float = 0.0
 
-# Remote interpolation targets
-var _net_pos: Vector3 = Vector3.ZERO
-var _net_yaw: float = 0.0
-var _net_vel: Vector3 = Vector3.ZERO
-var _net_turret_yaw: float = 0.0
-var _net_turret_pitch: float = 0.0
-var _has_net_state: bool = false
+# Smooth remote snapshot interpolation buffer
+var _net_interp: NetInterpBuffer = NetInterpBuffer.new()
 
 func setup(p_id: int, p_type: int, p_spawn_pos: Vector3, p_spawn_yaw: float = 0.0) -> void:
 	vehicle_id = p_id
@@ -90,7 +86,7 @@ func _ready() -> void:
 
 	add_to_group("vehicles")
 	collision_layer = 25 # Layer 1 (solid) + Layer 4 (bit 8, destructible) + Layer 5 (bit 16, vehicle)
-	collision_mask = 25  # Collides with world, barrels, and other vehicles (not player capsules)
+	collision_mask = 25
 	floor_max_angle = deg_to_rad(52.0)
 	floor_snap_length = 0.65 if _is_ground_mode() else 0.0
 
@@ -102,11 +98,10 @@ func _ready() -> void:
 	_col_shape.position = Vector3(0.0, body_size.y * 0.5 + 0.12, 0.0)
 	add_child(_col_shape)
 
-	# Ram / roadkill trigger area
 	_ram_area = Area3D.new()
 	_ram_area.name = "RamArea"
 	_ram_area.collision_layer = 0
-	_ram_area.collision_mask = 2 | 8 # Players & ExplosiveBarrels
+	_ram_area.collision_mask = 2 | 8
 	_ram_area.monitoring = true
 	_ram_area.monitorable = false
 	var ram_box := BoxShape3D.new()
@@ -119,8 +114,7 @@ func _ready() -> void:
 
 	global_position = spawn_pos
 	rotation = Vector3(0.0, spawn_yaw, 0.0)
-	_net_pos = spawn_pos
-	_net_yaw = spawn_yaw
+	_net_interp.reset_to(spawn_pos, spawn_yaw)
 	_hover_bob = randf_range(0.0, TAU)
 
 	if DisplayServer.get_name() != "headless":
@@ -150,7 +144,6 @@ func _ready() -> void:
 
 		_setup_engine_audio()
 	else:
-		# Headless servers still need turret/muzzle nodes for accurate server-side AI firing!
 		_turret_yaw = Node3D.new()
 		_turret_yaw.position = Vector3(0.0, body_size.y, 0.0)
 		add_child(_turret_yaw)
@@ -178,6 +171,12 @@ func _is_ground_mode() -> bool:
 	var mode: String = spec.get("movement_mode", "wheeled")
 	return mode == "wheeled" or mode == "tank"
 
+func get_turret_yaw() -> float:
+	return _turret_yaw.rotation.y if _turret_yaw != null else 0.0
+
+func get_turret_pitch() -> float:
+	return _turret_pitch.rotation.x if _turret_pitch != null else 0.0
+
 func get_driver() -> Player:
 	if driver_id == 0:
 		return null
@@ -188,12 +187,12 @@ func is_occupied() -> bool:
 
 func can_local_simulate() -> bool:
 	if destroyed:
-		return multiplayer.is_server() or Game.is_offline_solo
+		return Game.is_match_authority()
 	if driver_id != 0:
 		var drv := get_driver()
 		if drv != null and is_instance_valid(drv):
 			return drv.can_local_simulate()
-	return multiplayer.is_server() or Game.is_offline_solo
+	return Game.is_match_authority()
 
 func set_prompt_visible(show: bool) -> void:
 	if _prompt_label != null and is_instance_valid(_prompt_label):
@@ -267,22 +266,50 @@ func launch(launch_vel: Vector3) -> void:
 	_knockback_vel.x = launch_vel.x * 0.5
 	_knockback_vel.z = launch_vel.z * 0.5
 
-func apply_remote_state(pos: Vector3, yaw: float, vel: Vector3, tyaw: float, tpitch: float, boosting: bool, new_hp: float) -> void:
+func push_net_snapshot(seq: int, server_time: float, pos: Vector3, vel: Vector3, yaw: float, tyaw: float, tpitch: float, boosting: bool) -> void:
 	if can_local_simulate():
 		return
-	_net_pos = pos
-	_net_yaw = yaw
-	_net_vel = vel
-	_net_turret_yaw = tyaw
-	_net_turret_pitch = tpitch
 	is_boosting = boosting
-	hp = new_hp
-	_has_net_state = true
+	_net_interp.push_snapshot(seq, server_time, pos, vel, yaw, 0.0, tyaw, tpitch)
 
-func apply_damage(amount: float, from_id: int, _weapon_name: String = "") -> void:
+func apply_driver_upload(pos: Vector3, yaw: float, vel: Vector3, tyaw: float, tpitch: float, boosting: bool) -> void:
+	global_position = pos
+	rotation.y = yaw
+	velocity = vel
+	is_boosting = boosting
+	if _turret_yaw != null:
+		_turret_yaw.rotation.y = tyaw
+	if _turret_pitch != null:
+		_turret_pitch.rotation.x = tpitch
+
+func apply_welcome_state(vdata: Dictionary) -> void:
+	var pos: Vector3 = vdata.get("pos", spawn_pos)
+	var yaw: float = float(vdata.get("yaw", spawn_yaw))
+	var tyaw: float = float(vdata.get("tyaw", 0.0))
+	var tpitch: float = float(vdata.get("tpitch", 0.0))
+	global_position = pos
+	rotation.y = yaw
+	velocity = vdata.get("vel", Vector3.ZERO)
+	hp = float(vdata.get("hp", max_hp))
+	if _turret_yaw != null:
+		_turret_yaw.rotation.y = tyaw
+	if _turret_pitch != null:
+		_turret_pitch.rotation.x = tpitch
+	_net_interp.reset_to(pos, yaw, 0.0, tyaw, tpitch)
+
+	var is_dest := bool(vdata.get("destroyed", false))
+	destroyed = is_dest
+	if _visual_root != null:
+		_visual_root.visible = not is_dest
+	if _col_shape != null:
+		_col_shape.set_deferred("disabled", is_dest)
+	if _ram_area != null:
+		_ram_area.set_deferred("monitoring", not is_dest)
+
+func apply_authoritative_damage(new_hp: float, from_id: int, _weapon_name: String = "") -> void:
 	if destroyed:
 		return
-	hp = maxf(hp - amount, 0.0)
+	hp = clampf(new_hp, 0.0, max_hp)
 	if DisplayServer.get_name() != "headless":
 		ShooterVFX.spawn_impact_sparks(get_parent(), global_position + Vector3.UP * 1.1, Vector3.UP, Color(1.0, 0.72, 0.2), 5)
 	if hp <= 0.0:
@@ -300,15 +327,14 @@ func destroy_vehicle(killer_id: int) -> void:
 	var blast_pos := global_position + Vector3.UP * 1.2
 	var prev_driver_id := driver_id
 
-	# Eject driver cleanly before applying explosion so they fly out dramatically!
 	if prev_driver_id != 0:
 		var drv := get_driver()
 		set_driver(0)
 		if drv != null and is_instance_valid(drv):
 			drv.detach_from_vehicle(blast_pos + Vector3.UP * 1.2, Vector3(randf_range(-6.0, 6.0), 14.0, randf_range(-6.0, 6.0)))
-			if (multiplayer.is_server() or Game.is_offline_solo) and not drv.dead:
+			if Game.is_match_authority() and not drv.dead:
 				var credit_id := killer_id if killer_id != 0 else prev_driver_id
-				Game.hurt_player.rpc(prev_driver_id, 78.0, credit_id, spec["name"] + " Explosion", true)
+				Game.server_damage_player(prev_driver_id, 78.0, credit_id, spec["name"] + " Explosion", true)
 
 	if DisplayServer.get_name() != "headless":
 		ShooterVFX.spawn_explosion(get_parent(), blast_pos, float(spec["explosion_radius"]), spec["accent"])
@@ -325,7 +351,7 @@ func destroy_vehicle(killer_id: int) -> void:
 	if _ram_area != null:
 		_ram_area.set_deferred("monitoring", false)
 
-	if multiplayer.is_server() or Game.is_offline_solo:
+	if Game.is_match_authority():
 		Game.apply_explosion_damage(
 			blast_pos,
 			float(spec["explosion_radius"]),
@@ -346,9 +372,7 @@ func respawn_vehicle() -> void:
 	set_driver(0)
 	global_position = spawn_pos
 	rotation = Vector3(0.0, spawn_yaw, 0.0)
-	_net_pos = spawn_pos
-	_net_yaw = spawn_yaw
-	_has_net_state = false
+	_net_interp.reset_to(spawn_pos, spawn_yaw)
 	_visual_pitch = 0.0
 	_visual_roll = 0.0
 	if _visual_root != null:
@@ -376,7 +400,6 @@ func _physics_process(delta: float) -> void:
 	if _boost_sfx_cooldown > 0.0:
 		_boost_sfx_cooldown = maxf(_boost_sfx_cooldown - delta, 0.0)
 
-	# Decay ram cooldowns
 	if not _ram_cooldowns.is_empty():
 		var expired: Array = []
 		for k in _ram_cooldowns.keys():
@@ -386,15 +409,13 @@ func _physics_process(delta: float) -> void:
 		for k in expired:
 			_ram_cooldowns.erase(k)
 
-	# Handle destroyed / respawn countdown
 	if destroyed:
-		if multiplayer.is_server() or Game.is_offline_solo:
+		if Game.is_match_authority():
 			respawn_timer -= delta
 			if respawn_timer <= 0.0:
-				Game.respawn_vehicle_rpc.rpc(vehicle_id)
+				Game.server_respawn_vehicle(vehicle_id)
 		return
 
-	# Clean up stale/dead driver references automatically
 	if driver_id != 0:
 		var drv := get_driver()
 		if drv == null or not is_instance_valid(drv) or drv.dead:
@@ -403,25 +424,41 @@ func _physics_process(delta: float) -> void:
 	if can_local_simulate():
 		_simulate_physics(delta)
 		_update_turret_aim(delta)
-		_check_ram_impacts()
-		_check_void_fall()
+		if Game.is_match_authority():
+			_check_ram_impacts()
+			_check_void_fall()
 
-		# Network broadcast at 20 Hz while occupied or moving
-		if not Game.is_offline_solo and (driver_id != 0 or velocity.length_squared() > 0.08):
+		# Online human driver uploads compact binary state to server at 20 Hz
+		if Game.is_online_client() and driver_id == multiplayer.get_unique_id():
 			_sync_timer += delta
 			if _sync_timer >= SYNC_INTERVAL:
 				_sync_timer = 0.0
-				var ty := _turret_yaw.rotation.y if _turret_yaw != null else 0.0
-				var tp := _turret_pitch.rotation.x if _turret_pitch != null else 0.0
-				Game.sync_vehicle_state.rpc(vehicle_id, global_position, rotation.y, velocity, ty, tp, is_boosting, hp)
-	elif _has_net_state:
-		global_position = global_position.lerp(_net_pos, minf(delta * 14.0, 1.0))
-		rotation.y = lerp_angle(rotation.y, _net_yaw, minf(delta * 14.0, 1.0))
-		velocity = velocity.lerp(_net_vel, minf(delta * 12.0, 1.0))
-		if _turret_yaw != null:
-			_turret_yaw.rotation.y = lerp_angle(_turret_yaw.rotation.y, _net_turret_yaw, minf(delta * 14.0, 1.0))
-		if _turret_pitch != null:
-			_turret_pitch.rotation.x = lerpf(_turret_pitch.rotation.x, _net_turret_pitch, minf(delta * 14.0, 1.0))
+				_upload_seq = (_upload_seq + 1) & 0xFFFF
+				var buf := NetCodec.encode_client_vehicle(
+					_upload_seq,
+					vehicle_id,
+					global_position,
+					velocity,
+					rotation.y,
+					get_turret_yaw(),
+					get_turret_pitch(),
+					is_boosting
+				)
+				Game.upload_client_vehicle_rpc.rpc_id(Server.PEER_ID, buf)
+	elif Game.is_match_authority():
+		# Server hosting a remote human driver validates ram impacts & void falls authoritatively
+		_check_ram_impacts()
+		_check_void_fall()
+	elif _net_interp.has_data():
+		var sampled := _net_interp.sample(Game.get_net_time())
+		if not sampled.is_empty():
+			global_position = sampled["pos"]
+			rotation.y = float(sampled["yaw"])
+			velocity = sampled["vel"]
+			if _turret_yaw != null:
+				_turret_yaw.rotation.y = float(sampled["tyaw"])
+			if _turret_pitch != null:
+				_turret_pitch.rotation.x = float(sampled["tpitch"])
 
 	_update_visuals_and_audio(delta)
 
@@ -429,7 +466,6 @@ func _simulate_physics(delta: float) -> void:
 	var mode: String = spec.get("movement_mode", "wheeled")
 	var occupied := driver_id != 0
 
-	# Boost energy management
 	var wants_boost := occupied and input_boost and (absf(input_throttle) > 0.1 or (mode == "vtol" and (absf(input_steer) > 0.1 or input_space)))
 	if wants_boost and boost > 4.0:
 		if not is_boosting and _boost_sfx_cooldown <= 0.0:
@@ -441,7 +477,6 @@ func _simulate_physics(delta: float) -> void:
 		is_boosting = false
 		boost = minf(boost + float(spec["boost_regen"]) * delta, max_boost)
 
-	# Decay external knockback
 	var kb_drag := 6.0 if is_on_floor() else 1.8
 	_knockback_vel.x = move_toward(_knockback_vel.x, 0.0, kb_drag * 4.0 * delta)
 	_knockback_vel.z = move_toward(_knockback_vel.z, 0.0, kb_drag * 4.0 * delta)
@@ -472,7 +507,6 @@ func _simulate_ground_vehicle(delta: float, occupied: bool, is_tank: bool) -> vo
 	var drifting := occupied and input_space and not is_tank and on_ground
 	var anchor_brake := occupied and input_space and is_tank
 
-	# Steering
 	if occupied and absf(input_steer) > 0.02:
 		var turn_rate: float = float(spec["turn_rate"])
 		if is_tank:
@@ -487,7 +521,6 @@ func _simulate_ground_vehicle(delta: float, occupied: bool, is_tank: bool) -> vo
 			fwd = -global_transform.basis.z
 			right = global_transform.basis.x
 
-	# Throttle / Braking
 	var top_speed := float(spec["boost_speed"]) if is_boosting else float(spec["max_speed"])
 	var rev_speed := float(spec["reverse_speed"])
 	var accel := float(spec["accel"]) * (1.45 if is_boosting else 1.0)
@@ -517,7 +550,6 @@ func _simulate_ground_vehicle(delta: float, occupied: bool, is_tank: bool) -> vo
 		velocity.x = new_horiz.x
 		velocity.z = new_horiz.z
 	else:
-		# Mild air drag + knockback preservation
 		velocity.x = move_toward(velocity.x, _knockback_vel.x, 3.0 * delta)
 		velocity.z = move_toward(velocity.z, _knockback_vel.z, 3.0 * delta)
 
@@ -528,14 +560,12 @@ func _simulate_hoverbike(delta: float, occupied: bool) -> void:
 	var fwd_speed := horiz_vel.dot(fwd)
 	var lat_speed := horiz_vel.dot(right)
 
-	# Steering (responsive even at low speed!)
 	if occupied and absf(input_steer) > 0.02:
 		var rev_sign := -1.0 if fwd_speed < -2.5 else 1.0
 		rotation.y -= input_steer * float(spec["turn_rate"]) * rev_sign * delta
 		fwd = -global_transform.basis.z
 		right = global_transform.basis.x
 
-	# Hover raycast spring-damper
 	var hover_h: float = float(spec["hover_height"])
 	var space := get_world_3d().direct_space_state
 	var ray_origin := global_position + Vector3.UP * 0.65
@@ -558,7 +588,6 @@ func _simulate_hoverbike(delta: float, occupied: bool) -> void:
 	else:
 		velocity.y -= float(spec["gravity"]) * delta
 
-	# Repulsor Hop on Space
 	if occupied and input_space and near_ground and hop_cooldown <= 0.0:
 		velocity.y = float(spec["hop_velocity"])
 		hop_cooldown = 0.65
@@ -566,7 +595,6 @@ func _simulate_hoverbike(delta: float, occupied: bool) -> void:
 			SoundFX.play_3d(get_parent(), "jump_pad", global_position, -5.0, 0.12, 80.0)
 			ShooterVFX.spawn_impact_sparks(get_parent(), global_position, Vector3.UP, spec["accent"], 7)
 
-	# Forward thrust & carve
 	var top_speed := float(spec["boost_speed"]) if is_boosting else float(spec["max_speed"])
 	var accel := float(spec["accel"]) * (1.45 if is_boosting else 1.0)
 	if occupied and input_throttle > 0.05:
@@ -583,7 +611,6 @@ func _simulate_hoverbike(delta: float, occupied: bool) -> void:
 
 func _simulate_vtol(delta: float, occupied: bool) -> void:
 	if not occupied:
-		# Park gently on the deck when unoccupied
 		if not is_on_floor():
 			velocity.y -= float(spec["gravity"]) * delta
 		else:
@@ -592,7 +619,6 @@ func _simulate_vtol(delta: float, occupied: bool) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, 18.0 * delta)
 		return
 
-	# Smoothly align VTOL yaw toward camera aim yaw so mouse-flying feels effortless!
 	rotation.y = lerp_angle(rotation.y, input_camera_yaw, minf(delta * 5.5, 1.0))
 
 	var fwd := -global_transform.basis.z
@@ -607,7 +633,6 @@ func _simulate_vtol(delta: float, occupied: bool) -> void:
 	velocity.x = move_toward(velocity.x, desired_horiz.x, accel * delta)
 	velocity.z = move_toward(velocity.z, desired_horiz.z, accel * delta)
 
-	# Vertical thrust: Space = Ascend, C/Ctrl = Descend, otherwise stable hover
 	var desired_vy := 0.0
 	if input_space:
 		desired_vy = 22.0 if is_boosting else 17.5
@@ -615,18 +640,26 @@ func _simulate_vtol(delta: float, occupied: bool) -> void:
 		desired_vy = -17.0
 	velocity.y = move_toward(velocity.y, desired_vy, 38.0 * delta)
 
-	# Soft altitude ceiling so gunships stay inside the arena airspace
 	var max_alt: float = spawn_pos.y + 62.0
 	if global_position.y > max_alt and velocity.y > 0.0:
 		velocity.y = minf(velocity.y, (max_alt - global_position.y) * 4.0)
 
-	# Soft arena radius pushback so VTOL doesn't fly past map borders
-	var offset := Vector2(global_position.x - Game.arena_center.x, global_position.z - Game.arena_center.z)
-	var max_r: float = Game.arena_radius * 1.24
-	if offset.length() > max_r:
-		var push_in := -offset.normalized() * 24.0
-		velocity.x = move_toward(velocity.x, push_in.x, 45.0 * delta)
-		velocity.z = move_toward(velocity.z, push_in.y, 45.0 * delta)
+	if Game.active_map_id == "iron_corridor":
+		if global_position.x > 55.0:
+			velocity.x = move_toward(velocity.x, -24.0, 45.0 * delta)
+		elif global_position.x < -55.0:
+			velocity.x = move_toward(velocity.x, 24.0, 45.0 * delta)
+		if global_position.z > 256.0:
+			velocity.z = move_toward(velocity.z, -24.0, 45.0 * delta)
+		elif global_position.z < -256.0:
+			velocity.z = move_toward(velocity.z, 24.0, 45.0 * delta)
+	else:
+		var offset := Vector2(global_position.x - Game.arena_center.x, global_position.z - Game.arena_center.z)
+		var max_r: float = Game.arena_radius * 1.24
+		if offset.length() > max_r:
+			var push_in := -offset.normalized() * 24.0
+			velocity.x = move_toward(velocity.x, push_in.x, 45.0 * delta)
+			velocity.z = move_toward(velocity.z, push_in.y, 45.0 * delta)
 
 func _update_turret_aim(delta: float) -> void:
 	if _turret_yaw == null or _turret_pitch == null:
@@ -643,7 +676,6 @@ func _update_turret_aim(delta: float) -> void:
 
 	var mode: String = spec.get("movement_mode", "wheeled")
 	if mode == "hover" or mode == "vtol":
-		# Forward-mounted weapons have a focused gimbal cone
 		desired_yaw = clampf(desired_yaw, deg_to_rad(-30.0), deg_to_rad(30.0))
 		desired_pitch = clampf(desired_pitch, deg_to_rad(-42.0), deg_to_rad(38.0))
 	else:
@@ -654,7 +686,7 @@ func _update_turret_aim(delta: float) -> void:
 	_turret_pitch.rotation.x = lerpf(_turret_pitch.rotation.x, desired_pitch, minf(delta * track_speed, 1.0))
 
 func _check_ram_impacts() -> void:
-	if _ram_area == null or driver_id == 0:
+	if not Game.is_match_authority() or _ram_area == null or driver_id == 0:
 		return
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
 	var min_ram: float = float(spec.get("ram_min_speed", 16.0))
@@ -665,7 +697,7 @@ func _check_ram_impacts() -> void:
 	for body in _ram_area.get_overlapping_bodies():
 		if body is Player:
 			var p: Player = body
-			if p.peer_id == driver_id or p.dead or p.spawning or p.in_vehicle:
+			if p.peer_id == driver_id or p.dead or p.spawning or p.in_vehicle or Game.is_friendly(driver_id, p.peer_id):
 				continue
 			var key := p.get_instance_id()
 			if _ram_cooldowns.has(key):
@@ -674,19 +706,19 @@ func _check_ram_impacts() -> void:
 			var speed_ratio := clampf(horiz_speed / maxf(float(spec["max_speed"]), 1.0), 0.6, 1.8)
 			var dmg: float = float(spec["ram_damage"]) * speed_ratio
 			var kb: Vector3 = (travel_dir + Vector3.UP * 0.55).normalized() * (float(spec["ram_knockback"]) * speed_ratio)
-			p.hurt(dmg, driver_id, spec["name"] + " Roadkill", speed_ratio > 1.25)
-			Game.apply_knockback_rpc.rpc(p.peer_id, kb)
+			Game.server_damage_player(p.peer_id, dmg, driver_id, spec["name"] + " Roadkill", speed_ratio > 1.25)
+			Game.server_apply_knockback(p.peer_id, kb)
 			if DisplayServer.get_name() != "headless":
 				SoundFX.play_3d(get_parent(), "vehicle_ram", p.global_position, 1.0, 0.1, 140.0)
 				ShooterVFX.spawn_impact_sparks(get_parent(), p.global_position + Vector3.UP * 0.6, Vector3.UP, Color(1.0, 0.7, 0.2), 10)
 		elif body is ExplosiveBarrel:
 			var barrel: ExplosiveBarrel = body
 			if not barrel.exploded:
-				barrel.take_damage(999.0, driver_id)
+				Game.server_damage_barrel(barrel, 999.0, driver_id)
 
 func _check_void_fall() -> void:
-	if global_position.y < Game.active_void_y:
-		Game.damage_vehicle.rpc(vehicle_id, 9999.0, driver_id, "The Abyss")
+	if Game.is_match_authority() and global_position.y < Game.active_void_y:
+		Game.server_damage_vehicle(vehicle_id, 9999.0, driver_id, "The Abyss")
 
 func _update_visuals_and_audio(delta: float) -> void:
 	if DisplayServer.get_name() == "headless" or _visual_root == null:
@@ -699,19 +731,16 @@ func _update_visuals_and_audio(delta: float) -> void:
 	var speed := velocity.length()
 	var mode: String = spec.get("movement_mode", "wheeled")
 
-	# Spin wheels & steer front wheels
 	for w in _wheels:
 		w.rotate_x(-fwd_speed * delta * 1.9)
 	for sp in _steer_pivots:
 		var target_steer := -input_steer * deg_to_rad(28.0) if driver_id != 0 else 0.0
 		sp.rotation.y = lerpf(sp.rotation.y, target_steer, minf(delta * 10.0, 1.0))
 
-	# Spin VTOL rotors
 	var rotor_speed := (26.0 if is_boosting else 19.0) if driver_id != 0 else 3.5
 	for r in _rotors:
 		r.rotate_y(rotor_speed * delta)
 
-	# Visual chassis tilt: slope hugging for wheeled/tank, dynamic bank & pitch for hover/VTOL
 	var target_pitch := 0.0
 	var target_roll := 0.0
 	if mode == "wheeled" or mode == "tank":
@@ -738,21 +767,18 @@ func _update_visuals_and_audio(delta: float) -> void:
 	_visual_root.rotation.x = _visual_pitch
 	_visual_root.rotation.z = _visual_roll
 
-	# Barrel recoil kick recovery (tank cannon / autocannon)
 	if _barrel_kick > 0.001 and _turret_pitch != null:
 		_barrel_kick = lerpf(_barrel_kick, 0.0, minf(delta * 9.0, 1.0))
 		_turret_pitch.position.z = _turret_pitch_base_z + _barrel_kick
 	elif _turret_pitch != null and absf(_turret_pitch.position.z - _turret_pitch_base_z) > 0.001:
 		_turret_pitch.position.z = _turret_pitch_base_z
 
-	# Boost flame cones
 	for fl in _boost_flames:
 		fl.visible = is_boosting
 		if is_boosting:
 			var jitter := randf_range(0.85, 1.35)
 			fl.scale.y = jitter * 1.45
 
-	# Engine audio pitch/volume modulation
 	if _engine_audio != null and driver_id != 0:
 		if not _engine_audio.playing:
 			_engine_audio.play()
@@ -760,7 +786,6 @@ func _update_visuals_and_audio(delta: float) -> void:
 		_engine_audio.pitch_scale = lerpf(_engine_audio.pitch_scale, 0.82 + speed_ratio * 0.65 + (0.28 if is_boosting else 0.0), minf(delta * 8.0, 1.0))
 		_engine_audio.volume_db = lerpf(-16.0, -8.5, clampf(speed_ratio * 0.8 + (0.3 if is_boosting else 0.0), 0.0, 1.0))
 
-	# Damage smoke & fire cues when HP drops below 50%
 	var hp_ratio := hp / maxf(max_hp, 1.0)
 	if hp_ratio < 0.5:
 		_damage_smoke_timer += delta
@@ -814,80 +839,38 @@ func _get_muzzle_pos(is_primary: bool) -> Vector3:
 	return global_position + Vector3.UP * 1.6 - global_transform.basis.z * 2.4
 
 func _fire_weapon_spec(wspec: Dictionary, aim_point: Vector3, shooter_id: int, is_primary: bool, is_ai: bool) -> void:
-	var kind: String = wspec.get("kind", "hitscan")
+	var kind: String = str(wspec.get("kind", "hitscan"))
 	var muzzle_pos := _get_muzzle_pos(is_primary)
-	var base_dir := (aim_point - muzzle_pos).normalized()
-	if base_dir.length_squared() < 0.01:
-		base_dir = -global_transform.basis.z
-	var spread: float = float(wspec.get("spread", 0.015)) * (1.8 if is_ai else 1.0)
-	var dmg_mult := 0.58 if is_ai else 1.0
-	var weapon_label: String = "%s %s" % [spec["short_name"], wspec["name"]]
 
-	if kind == "hitscan":
-		var shot_dir := _apply_spread(base_dir, spread)
-		var max_range: float = float(wspec.get("range", 300.0))
-		var space := get_world_3d().direct_space_state
-		var q := PhysicsRayQueryParameters3D.create(muzzle_pos, muzzle_pos + shot_dir * max_range)
-		q.collision_mask = 1 | 2 | 8
-		var exclude_rids: Array[RID] = [get_rid()]
-		var drv := get_driver()
-		if drv != null and is_instance_valid(drv):
-			exclude_rids.append(drv.get_rid())
-		q.exclude = exclude_rids
-		var res := space.intersect_ray(q)
-		var hit_pos := muzzle_pos + shot_dir * max_range
-		var hit_norm := -shot_dir
-		if not res.is_empty():
-			hit_pos = res["position"]
-			hit_norm = res["normal"]
-			var col = res["collider"]
-			var dmg: float = float(wspec["damage"]) * dmg_mult
-			if col is Player and not col.dead and not col.spawning:
-				col.hurt(dmg, shooter_id, weapon_label, false)
-				var kb := (shot_dir + Vector3.UP * 0.2).normalized() * float(wspec.get("knockback", 6.0))
-				Game.apply_knockback_rpc.rpc(col.peer_id, kb)
-			elif col is ExplosiveBarrel:
-				col.take_damage(dmg, shooter_id)
-			elif col is Vehicle and col != self and not col.destroyed:
-				Game.damage_vehicle.rpc(col.vehicle_id, dmg, shooter_id, weapon_label)
-		Game.broadcast_vehicle_shot.rpc(
-			shooter_id,
-			muzzle_pos,
-			hit_pos,
-			hit_norm,
-			wspec.get("tracer_color", spec["accent"]),
-			wspec.get("sound", "autocannon")
-		)
+	if Game.is_match_authority():
+		Game.server_execute_vehicle_weapon(self, wspec, muzzle_pos, aim_point, shooter_id, is_ai, false, 0.0, true)
 	else:
-		var proj_kind := ShooterProjectile.Kind.ROCKET
-		if kind == "plasma":
-			proj_kind = ShooterProjectile.Kind.PLASMA_BOLT
-		elif kind == "micro_rocket":
-			proj_kind = ShooterProjectile.Kind.MICRO_ROCKET
-		var count: int = int(wspec.get("pellets", 1))
-		for i in range(count):
-			var shot_dir := _apply_spread(base_dir, spread)
-			var spawn_p := muzzle_pos
-			if vehicle_type == VehicleDB.VehicleType.VTOL and count == 2:
-				var side := -1.45 if i == 0 else 1.45
-				spawn_p = _turret_pitch.to_global(Vector3(side, 0.36, 0.25)) if _turret_pitch != null else muzzle_pos
-			Game.spawn_projectile_rpc.rpc(
-				shooter_id,
-				proj_kind,
-				spawn_p + shot_dir * 0.55,
-				shot_dir,
-				float(wspec.get("projectile_speed", 90.0)),
-				float(wspec["damage"]) * dmg_mult,
-				float(wspec.get("blast_radius", 8.0)),
-				float(wspec.get("knockback", 28.0)),
-				weapon_label
-			)
-		if kind == "rocket":
-			_barrel_kick = 0.45
-			if DisplayServer.get_name() != "headless":
-				SoundFX.play_3d(get_parent(), wspec.get("sound", "tank_cannon"), muzzle_pos, 2.5, 0.06, 230.0)
-				if shooter_id == multiplayer.get_unique_id():
-					ShooterVFX.add_screen_shake(0.32)
+		if kind == "hitscan":
+			# Immediate local tracer feedback while server validates with lag comp
+			var base_dir := (aim_point - muzzle_pos).normalized()
+			if base_dir.length_squared() < 0.01:
+				base_dir = -global_transform.basis.z
+			var max_range: float = float(wspec.get("range", 300.0))
+			var space := get_world_3d().direct_space_state
+			var q := PhysicsRayQueryParameters3D.create(muzzle_pos, muzzle_pos + base_dir * max_range)
+			q.collision_mask = 1 | 2 | 8
+			var ex: Array[RID] = [get_rid()]
+			var drv := get_driver()
+			if drv != null and is_instance_valid(drv):
+				ex.append(drv.get_rid())
+			q.exclude = ex
+			var res := space.intersect_ray(q)
+			var hit_pos: Vector3 = res["position"] if not res.is_empty() else (muzzle_pos + base_dir * max_range)
+			var hit_norm: Vector3 = res["normal"] if not res.is_empty() else -base_dir
+			Game.play_vehicle_shot_vfx(shooter_id, muzzle_pos, hit_pos, hit_norm, wspec.get("tracer_color", spec["accent"]), str(wspec.get("sound", "autocannon")))
+		Game.request_fire_vehicle_weapon_rpc.rpc_id(Server.PEER_ID, vehicle_id, is_primary, muzzle_pos, aim_point, Game.get_net_time())
+
+	if kind == "rocket":
+		_barrel_kick = 0.45
+		if DisplayServer.get_name() != "headless":
+			SoundFX.play_3d(get_parent(), wspec.get("sound", "tank_cannon"), muzzle_pos, 2.5, 0.06, 230.0)
+			if shooter_id == multiplayer.get_unique_id():
+				ShooterVFX.add_screen_shake(0.32)
 
 func _apply_spread(dir: Vector3, spread: float) -> Vector3:
 	if spread <= 0.0:

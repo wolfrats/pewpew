@@ -80,14 +80,14 @@ func _apply_hazard(p: Player) -> void:
 		return
 	_cooldowns[id] = tick_interval
 
-	if p.can_local_simulate():
+	if Game.is_match_authority():
 		var killer_id := p.last_hit if p.last_hit != 0 else p.peer_id
-		p.hurt(damage_per_tick, killer_id, hazard_label, false)
-		if updraft_velocity.length_squared() > 0.1:
-			# Launch upward & nudged back toward arena center so players can scramble onto walkways!
-			var to_center := Vector3(-p.global_position.x, 0.0, -p.global_position.z)
-			var horiz := to_center.normalized() * 14.0 if to_center.length_squared() > 16.0 else Vector3.ZERO
-			p.launch(updraft_velocity + horiz)
+		Game.server_damage_player(p.peer_id, damage_per_tick, killer_id, hazard_label, false)
+
+	if p.can_local_simulate() and updraft_velocity.length_squared() > 0.1:
+		var to_center := Vector3(-p.global_position.x, 0.0, -p.global_position.z)
+		var horiz := to_center.normalized() * 14.0 if to_center.length_squared() > 16.0 else Vector3.ZERO
+		p.launch(updraft_velocity + horiz)
 
 	if DisplayServer.get_name() != "headless":
 		ShooterVFX.spawn_impact_sparks(get_parent(), p.global_position + Vector3.UP * 0.4, Vector3.UP, spark_color, 10)
@@ -100,12 +100,15 @@ func _apply_vehicle_hazard(v: Vehicle) -> void:
 	if _cooldowns.has(id):
 		return
 	_cooldowns[id] = tick_interval
-	if v.can_local_simulate():
-		Game.damage_vehicle.rpc(v.vehicle_id, damage_per_tick * 1.4, v.driver_id, hazard_label)
-		if updraft_velocity.length_squared() > 0.1:
-			var to_center := Vector3(-v.global_position.x, 0.0, -v.global_position.z)
-			var horiz := to_center.normalized() * 14.0 if to_center.length_squared() > 16.0 else Vector3.ZERO
-			v.launch(updraft_velocity + horiz)
+
+	if Game.is_match_authority():
+		Game.server_damage_vehicle(v.vehicle_id, damage_per_tick * 1.4, v.driver_id, hazard_label)
+
+	if v.can_local_simulate() and updraft_velocity.length_squared() > 0.1:
+		var to_center := Vector3(-v.global_position.x, 0.0, -v.global_position.z)
+		var horiz := to_center.normalized() * 14.0 if to_center.length_squared() > 16.0 else Vector3.ZERO
+		v.launch(updraft_velocity + horiz)
+
 	if DisplayServer.get_name() != "headless":
 		ShooterVFX.spawn_impact_sparks(get_parent(), v.global_position + Vector3.UP * 0.6, Vector3.UP, spark_color, 12)
 		SoundFX.play_3d(get_parent(), "flame", v.global_position, -2.0, 0.1, 100.0)

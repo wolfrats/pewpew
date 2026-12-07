@@ -40,6 +40,13 @@ static func _generate_all_streams() -> void:
 		"flame": _make_flame(0.16),
 		"tesla": _make_tesla(0.24),
 		"salvo": _make_salvo(0.46),
+		"hand_cannon": _make_gunshot(0.34, 170.0, 38.0, 0.95, 9.5),
+		"super_shotgun": _make_gunshot(0.48, 105.0, 26.0, 1.25, 6.2),
+		"burst_rifle": _make_gunshot(0.11, 260.0, 82.0, 0.72, 22.0),
+		"sawblade": _make_sawblade(0.34),
+		"ricochet": _make_ricochet(0.22),
+		"vortex": _make_vortex(0.58),
+		"bfg": _make_bfg(0.72),
 		"rocket": _make_rocket_whoosh(0.45),
 		"thump": _make_thump(0.22),
 		"railgun": _make_railgun(0.38),
@@ -59,6 +66,10 @@ static func _generate_all_streams() -> void:
 		"autocannon": _make_gunshot(0.16, 150.0, 42.0, 0.92, 13.5),
 		"vehicle_boost": _make_vehicle_boost(0.36),
 		"vehicle_ram": _make_vehicle_ram(0.30),
+		"dash": _make_dash(0.24),
+		"grapple_fire": _make_grapple_fire(0.26),
+		"slide": _make_slide(0.36),
+		"storm_tick": _make_tone_burst(0.14, 190.0, 95.0, 0.32),
 		"engine_hum": _make_engine_loop(60.0, 0.50, false),
 		"hover_hum": _make_engine_loop(110.0, 0.50, true),
 	}
@@ -491,3 +502,122 @@ static func _make_engine_loop(base_freq: float, duration: float, is_hover: bool)
 			s = sin(p) * 0.52 + sin(p * 2.0) * 0.34 + sin(p * 3.0) * 0.22 + sin(p * 4.0) * 0.12
 		buf[i] = clampf(tanh(s * 1.2) * 0.38, -1.0, 1.0)
 	return _build_loop_wav(buf)
+
+static func _make_sawblade(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var p1 := 0.0
+	var p2 := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var env := sin(minf(u * 6.0, 1.0) * PI * 0.5) * exp(-t * 5.8)
+		p1 += TAU * lerpf(520.0, 1480.0, pow(u, 0.45)) / float(SAMPLE_RATE)
+		p2 += TAU * lerpf(1040.0, 2250.0, u) / float(SAMPLE_RATE)
+		var saw := (fmod(p1 / TAU, 1.0) * 2.0 - 1.0) * 0.55 + sin(p2) * 0.45
+		buf[i] = clampf(tanh(saw * 1.8) * env, -1.0, 1.0) * 0.82
+	return _build_wav(buf)
+
+static func _make_ricochet(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var p1 := 0.0
+	var p2 := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var env := exp(-t * 14.0)
+		p1 += TAU * lerpf(2400.0, 780.0, pow(u, 0.5)) / float(SAMPLE_RATE)
+		p2 += TAU * lerpf(3650.0, 1280.0, u) / float(SAMPLE_RATE)
+		var ping := (sin(p1) * 0.6 + sin(p2) * 0.4) * env
+		buf[i] = clampf(ping * 1.2, -1.0, 1.0) * 0.72
+	return _build_wav(buf)
+
+static func _make_vortex(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var p1 := 0.0
+	var p2 := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var env := sin(minf(u * 3.5, 1.0) * PI * 0.5) * exp(-t * 3.4)
+		var warble := 1.0 + sin(t * TAU * 14.0) * 0.25
+		p1 += TAU * lerpf(160.0, 48.0, u) * warble / float(SAMPLE_RATE)
+		p2 += TAU * lerpf(420.0, 95.0, pow(u, 0.7)) / float(SAMPLE_RATE)
+		var sample := (sin(p1) * 0.85 + sin(p2) * 0.45) * env
+		buf[i] = clampf(tanh(sample * 1.9), -1.0, 1.0) * 0.88
+	return _build_wav(buf)
+
+static func _make_bfg(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9000
+	var p1 := 0.0
+	var p2 := 0.0
+	var lp := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var env := sin(minf(u * 5.0, 1.0) * PI * 0.5) * exp(-t * 3.2)
+		p1 += TAU * lerpf(920.0, 52.0, pow(u, 0.4)) / float(SAMPLE_RATE)
+		p2 += TAU * lerpf(185.0, 34.0, u) / float(SAMPLE_RATE)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.18)
+		var sample := (sin(p1) * 0.65 + sin(p2) * 0.95 + lp * 0.75 * exp(-t * 4.5)) * env
+		buf[i] = clampf(tanh(sample * 2.0), -1.0, 1.0) * 0.94
+	return _build_wav(buf)
+
+static func _make_dash(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4040
+	var lp := 0.0
+	var phase := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var env := sin(minf(u * 5.0, 1.0) * PI * 0.5) * exp(-t * 9.5)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.30)
+		phase += TAU * lerpf(640.0, 170.0, pow(u, 0.55)) / float(SAMPLE_RATE)
+		var sample := (lp * 0.95 + sin(phase) * 0.55) * env
+		buf[i] = clampf(tanh(sample * 1.6), -1.0, 1.0) * 0.78
+	return _build_wav(buf)
+
+static func _make_grapple_fire(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var p1 := 0.0
+	var p2 := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var click := exp(-absf(t - 0.015) * 140.0) * sin(t * TAU * 1850.0) * 0.9
+		var env := exp(-t * 8.5)
+		p1 += TAU * lerpf(420.0, 1520.0, pow(u, 0.5)) / float(SAMPLE_RATE)
+		p2 += TAU * lerpf(840.0, 2100.0, u) / float(SAMPLE_RATE)
+		var zip := (sin(p1) * 0.5 + sin(p2) * 0.35) * env
+		buf[i] = clampf((click + zip) * 0.8, -1.0, 1.0) * 0.78
+	return _build_wav(buf)
+
+static func _make_slide(duration: float) -> AudioStreamWAV:
+	var n := int(duration * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6161
+	var lp := 0.0
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var u := t / duration
+		var env := sin(minf(u * 4.0, 1.0) * PI * 0.5) * (1.0 - u * 0.85)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.16)
+		buf[i] = clampf(lp * env * 1.35, -1.0, 1.0) * 0.62
+	return _build_wav(buf)

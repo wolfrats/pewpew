@@ -6,6 +6,7 @@ const MAP_ORDER: Array[String] = [
 	"neon_skyport",
 	"magma_foundry",
 	"sunspire_canyon",
+	"iron_corridor",
 ]
 
 const MAPS: Dictionary = {
@@ -63,6 +64,20 @@ const MAPS: Dictionary = {
 		"outskirts_name": "REDROCK GORGE",
 		"void_y": -50.0,
 		"spawn_drop_height": 68.0,
+		"is_scene_map": false,
+	},
+	"iron_corridor": {
+		"id": "iron_corridor",
+		"name": "Iron Corridor",
+		"short_name": "Corridor",
+		"subtitle": "520m Twin-Base Valley & Reactor Span",
+		"description": "Massive 520m long canyon with opposing RED and BLUE fortified spawn bases, twin motor pools, roof VTOL pads, forward bunkers, flank catwalks, and a 3-tier Central Reactor Bridge.",
+		"accent": Color(0.96, 0.36, 0.26),
+		"arena_center": Vector3(0.0, 0.0, 0.0),
+		"arena_radius": 255.0,
+		"outskirts_name": "IRON CORRIDOR",
+		"void_y": -45.0,
+		"spawn_drop_height": 0.0,
 		"is_scene_map": false,
 	},
 }

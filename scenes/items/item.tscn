@@ -1,32 +1,9 @@
-[gd_scene load_steps=6 format=3 uid="uid://dposlmx8l0unx"]
+[gd_scene load_steps=5 format=3 uid="uid://dposlmx8l0unx"]
 
 [ext_resource type="Script" path="res://scenes/items/item.gd" id="1_bc7k8"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_pickup"]
 radius = 1.2
-
-[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_i4osf"]
-properties/0/path = NodePath(".:item_id")
-properties/0/spawn = true
-properties/0/replication_mode = 2
-properties/1/path = NodePath(".:sync_pos")
-properties/1/spawn = true
-properties/1/replication_mode = 2
-properties/2/path = NodePath(".:sync_rot")
-properties/2/spawn = true
-properties/2/replication_mode = 2
-properties/3/path = NodePath(".:taken")
-properties/3/spawn = true
-properties/3/replication_mode = 2
-properties/4/path = NodePath(".:item_name")
-properties/4/spawn = true
-properties/4/replication_mode = 2
-properties/5/path = NodePath(".:pickup_type")
-properties/5/spawn = true
-properties/5/replication_mode = 2
-properties/6/path = NodePath(".:weapon_id")
-properties/6/spawn = true
-properties/6/replication_mode = 2
 
 [node name="Item" type="CharacterBody3D" groups=["items"]]
 collision_layer = 4
@@ -45,6 +22,3 @@ billboard = 1
 text = "[E] Weapon"
 font_size = 56
 outline_size = 10
-
-[node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
-replication_config = SubResource("SceneReplicationConfig_i4osf")

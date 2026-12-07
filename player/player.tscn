@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3 uid="uid://per3lls2li7f"]
+[gd_scene load_steps=10 format=3 uid="uid://per3lls2li7f"]
 
 [ext_resource type="Script" path="res://player/player.gd" id="1_opvbn"]
 [ext_resource type="Texture2D" uid="uid://d0fblgmg5lmp5" path="res://textures/skin.png" id="2_oigjk"]
@@ -32,38 +32,6 @@ radius = 2.2
 height = 1.6
 is_hemisphere = true
 
-[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_i4osf"]
-properties/0/path = NodePath(".:peer_id")
-properties/0/spawn = true
-properties/0/replication_mode = 0
-properties/1/path = NodePath(".:peer_name")
-properties/1/spawn = true
-properties/1/replication_mode = 2
-properties/2/path = NodePath(".:sync_pos")
-properties/2/spawn = true
-properties/2/replication_mode = 2
-properties/3/path = NodePath(".:sync_rot")
-properties/3/spawn = true
-properties/3/replication_mode = 2
-properties/4/path = NodePath(".:health")
-properties/4/spawn = true
-properties/4/replication_mode = 2
-properties/5/path = NodePath(".:score")
-properties/5/spawn = true
-properties/5/replication_mode = 2
-properties/6/path = NodePath(".:spawning")
-properties/6/spawn = true
-properties/6/replication_mode = 2
-properties/7/path = NodePath(".:dead")
-properties/7/spawn = true
-properties/7/replication_mode = 2
-properties/8/path = NodePath(".:equipped_weapon")
-properties/8/spawn = true
-properties/8/replication_mode = 2
-properties/9/path = NodePath(".:sync_pitch")
-properties/9/spawn = true
-properties/9/replication_mode = 2
-
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 65538
 script = ExtResource("1_opvbn")
@@ -92,6 +60,3 @@ mesh = SubResource("SphereMesh_chute")
 
 [node name="WeaponMount" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 0.28, -0.35)
-
-[node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
-replication_config = SubResource("SceneReplicationConfig_i4osf")

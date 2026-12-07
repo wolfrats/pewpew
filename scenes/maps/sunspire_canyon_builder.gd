@@ -152,11 +152,16 @@ func _build_solar_ziggurat() -> void:
 	_add_jump_pad(Vector3(0.0, 0.0, 0.0), Vector3(0.0, 35.0, 0.0), Color(1.0, 0.82, 0.20), 2.8)
 	_add_light(Vector3(0.0, 4.0, 0.0), Color(1.0, 0.78, 0.28), 4.5, 28.0)
 
-	_reg_pickup("weapon", WeaponDB.WeaponId.RAILGUN, Vector3(0.0, 14.1, -6.5))
-	_reg_pickup("weapon", WeaponDB.WeaponId.QUAD_ROCKET, Vector3(0.0, 14.1, 6.5))
-	_reg_pickup("weapon", WeaponDB.WeaponId.TESLA_CANNON, Vector3(-13.5, 5.1, -13.5))
+	_reg_pickup("weapon", WeaponDB.WeaponId.BFG_CANNON, Vector3(0.0, 14.1, -6.5))
+	_reg_pickup("weapon", WeaponDB.WeaponId.GRAVITY_CANNON, Vector3(0.0, 14.1, 6.5))
+	_reg_pickup("weapon", WeaponDB.WeaponId.SAWBLADE_LAUNCHER, Vector3(-13.5, 5.1, -13.5))
+	_reg_pickup("weapon", WeaponDB.WeaponId.DOUBLE_BARREL, Vector3(13.5, 5.1, 13.5))
+	_reg_pickup("weapon", WeaponDB.WeaponId.HAND_CANNON, Vector3(13.5, 5.1, -13.5))
+	_reg_pickup("weapon", WeaponDB.WeaponId.BURST_RIFLE, Vector3(-13.5, 5.1, 13.5))
 	_reg_pickup("health", 0, Vector3(8.0, 0.6, 0.0))
 	_reg_pickup("ammo", 0, Vector3(-8.0, 0.6, 0.0))
+	_reg_pickup("grapple", 0, Vector3(0.0, 0.6, 8.0))
+	_reg_pickup("grapple", 0, Vector3(0.0, 0.6, -8.0))
 	_reg_barrel(Vector3(12.0, 4.5, 12.0))
 	_reg_barrel(Vector3(-12.0, 4.5, -12.0))
 	_reg_barrel(Vector3(0.0, 9.0, -14.0))
@@ -258,6 +263,7 @@ func _build_oasis_bazaar() -> void:
 	_reg_pickup("weapon", WeaponDB.WeaponId.FLAMETHROWER, Vector3(cx, 7.1, cz + 13.0))
 	_reg_pickup("health", 0, Vector3(cx, 0.6, cz - 9.0))
 	_reg_pickup("ammo", 0, Vector3(cx, 0.6, cz + 9.0))
+	_reg_pickup("grapple", 0, Vector3(cx + 8.0, 0.6, cz - 13.0))
 	_reg_barrel(Vector3(cx - 10.0, 0.0, cz))
 	_reg_barrel(Vector3(cx + 10.0, 0.0, cz))
 
@@ -298,6 +304,7 @@ func _build_redrock_mesa() -> void:
 	_reg_pickup("weapon", WeaponDB.WeaponId.PLASMA_RIFLE, Vector3(cx - 12.0, y1 + 0.6, cz))
 	_reg_pickup("health", 0, Vector3(cx + 6.5, y2 + 0.6, cz - 9.0))
 	_reg_pickup("ammo", 0, Vector3(cx + 6.5, y2 + 0.6, cz + 9.0))
+	_reg_pickup("grapple", 0, Vector3(cx - 12.0, y1 + 0.6, cz + 9.0))
 	_reg_barrel(Vector3(cx - 11.0, y1, cz - 5.0))
 	_reg_barrel(Vector3(cx - 11.0, y1, cz + 5.0))
 
@@ -343,6 +350,7 @@ func _build_windmill_outpost() -> void:
 
 	_reg_pickup("weapon", WeaponDB.WeaponId.GRENADE_LAUNCHER, Vector3(cx - 10.0, y2 + 0.6, cz + 2.5))
 	_reg_pickup("weapon", WeaponDB.WeaponId.ASSAULT_RIFLE, Vector3(cx, 0.6, cz))
+	_reg_pickup("grapple", 0, Vector3(cx + 8.0, 0.6, cz))
 	_reg_pickup("health", 0, Vector3(cx + 2.0, y1 + 0.6, cz - 12.5))
 	_reg_pickup("ammo", 0, Vector3(cx + 2.0, y1 + 0.6, cz + 12.5))
 	_reg_barrel(Vector3(cx + 6.0, 0.0, cz - 4.0))

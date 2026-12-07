@@ -2,23 +2,12 @@
 
 [ext_resource type="Script" uid="uid://dg1g2q2n4qhyw" path="res://scenes/globalstate.gd" id="1_qvqx0"]
 
-[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_lroya"]
-properties/0/path = NodePath(".:is_game_over")
-properties/0/spawn = true
-properties/0/replication_mode = 2
-properties/1/path = NodePath(".:map_id")
-properties/1/spawn = true
-properties/1/replication_mode = 2
-
 [node name="Main" type="Node" unique_id=1290366739]
 
 [node name="Players" type="Node" parent="." unique_id=1371464972]
 
 [node name="GlobalState" type="Node" parent="." unique_id=599749290]
 script = ExtResource("1_qvqx0")
-
-[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="GlobalState" unique_id=623215731]
-replication_config = SubResource("SceneReplicationConfig_lroya")
 
 [node name="Timer" type="Timer" parent="GlobalState" unique_id=668914945]
 wait_time = 30.0

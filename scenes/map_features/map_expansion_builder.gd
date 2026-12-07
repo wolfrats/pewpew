@@ -479,10 +479,13 @@ func _build_central_citadel() -> float:
 	# Citadel Pickups & Barrels across all 4 vertical tiers
 	_reg_pickup("health", 0, Vector3(cx - 7.5, floor0_y + 0.6, cz))
 	_reg_pickup("ammo", 0, Vector3(cx + 7.5, floor0_y + 0.6, cz))
+	_reg_pickup("grapple", 0, Vector3(cx, floor0_y + 0.6, cz + 7.5))
 	_reg_pickup("weapon", WeaponDB.WeaponId.PLASMA_RIFLE, Vector3(cx, tier1_y + 0.6, cz - 8.5))
+	_reg_pickup("weapon", WeaponDB.WeaponId.GRAVITY_CANNON, Vector3(cx, tier1_y + 0.6, cz + 8.5))
 	_reg_pickup("weapon", WeaponDB.WeaponId.QUAD_ROCKET, Vector3(cx, tier2_y + 0.6, cz - 6.6))
 	_reg_pickup("ammo", 0, Vector3(cx + 6.8, tier2_y + 0.6, cz + 6.5))
 	_reg_pickup("weapon", WeaponDB.WeaponId.RAILGUN, Vector3(cx, tier3_y + 0.6, cz - 1.5))
+	_reg_pickup("weapon", WeaponDB.WeaponId.BFG_CANNON, Vector3(cx - 3.2, tier3_y + 0.6, cz - 3.5))
 	_reg_pickup("health", 0, Vector3(cx + 3.2, tier3_y + 0.6, cz - 3.5))
 
 	_reg_barrel(Vector3(cx - 9.0, floor0_y, cz + 8.0))
@@ -587,10 +590,11 @@ func _build_crane_yard(cit_base_y: float) -> float:
 	# Pickups & Barrels in Crane Yard
 	_reg_pickup("weapon", WeaponDB.WeaponId.FLAMETHROWER, Vector3(194.0, base_y + 0.6, -144.0)) # inside hollow container
 	_reg_pickup("health", 0, Vector3(210.0, base_y + 0.6, -154.0)) # inside hollow container
-	_reg_pickup("weapon", WeaponDB.WeaponId.MINIGUN, Vector3(194.0, deck2_y + 0.6, -141.0)) # high container stack
+	_reg_pickup("weapon", WeaponDB.WeaponId.SAWBLADE_LAUNCHER, Vector3(194.0, deck2_y + 0.6, -141.0)) # high container stack
 	_reg_pickup("ammo", 0, Vector3(crx + 2.0, crane_cab_y + 0.6, crz + 1.5)) # crane cab
 	_reg_pickup("weapon", WeaponDB.WeaponId.SNIPER, Vector3(hang_x, hang_y + 0.6, crz)) # hanging cargo cage!
 	_reg_pickup("health", 0, Vector3(230.0, boom_y + 0.6, crz)) # mid crane boom!
+	_reg_pickup("grapple", 0, Vector3(201.0, base_y + 0.6, -145.0)) # crane yard deck
 
 	_reg_barrel(Vector3(204.0, base_y + 0.1, -148.0))
 	_reg_barrel(Vector3(204.0, deck2_y, -148.0))
@@ -688,7 +692,7 @@ func _build_festival_soundstage(cit_base_y: float) -> float:
 	# Pickups & Barrels at Soundstage
 	_reg_pickup("weapon", WeaponDB.WeaponId.FLAMETHROWER, Vector3(cx - 3.5, stage_y + 0.6, cz + 5.0)) # backstage green room
 	_reg_pickup("health", 0, Vector3(cx + 3.5, stage_y + 0.6, cz + 5.0)) # backstage green room
-	_reg_pickup("weapon", WeaponDB.WeaponId.TESLA_CANNON, Vector3(cx, truss_y + 0.6, cz - 6.8)) # lighting truss
+	_reg_pickup("weapon", WeaponDB.WeaponId.GRAVITY_CANNON, Vector3(cx, truss_y + 0.6, cz - 6.8)) # lighting truss
 	_reg_pickup("ammo", 0, Vector3(cx, stage_y + 0.6, cz - 2.0)) # center stage
 
 	_reg_barrel(Vector3(cx + 8.0, stage_y, cz + 5.0))
@@ -778,6 +782,7 @@ func _build_east_bunker(cit_base_y: float) -> float:
 	_reg_pickup("health", 0, Vector3(cx, floor_y + 0.6, cz)) # central tunnel hub
 	_reg_pickup("ammo", 0, Vector3(cx + 9.0, floor_y + 0.6, cz + 9.0)) # SE tunnel corner
 	_reg_pickup("weapon", WeaponDB.WeaponId.MINIGUN, Vector3(cx - 3.0, roof_y + 0.6, cz)) # bunker roof terrace
+	_reg_pickup("grapple", 0, Vector3(cx + 3.0, roof_y + 0.6, cz)) # bunker roof terrace
 
 	_reg_barrel(Vector3(cx - 3.5, floor_y, cz - 2.5))
 	_reg_barrel(Vector3(cx + 3.5, floor_y, cz + 2.5))
