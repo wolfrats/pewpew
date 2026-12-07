@@ -171,3 +171,12 @@ jobs:
             ${{ runner.temp }}/dist/brotb-client-windows.zip
             ${{ runner.temp }}/dist/brotb-server-linux.tar.gz
             ${{ runner.temp }}/dist/brotb-server-windows.zip
+
+      - name: Deploy Web Client to pages branch
+        if: github.event_name != 'pull_request'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: pages
+          publish_dir: ${{ runner.temp }}/build/client-web
+          force_orphan: true
