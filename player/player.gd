@@ -50,6 +50,8 @@ const GRAPPLE_CHARGES_PER_PICKUP: int = 5
 	set(value):
 		peer_id = value
 		name = str(peer_id)
+		if is_inside_tree():
+			_apply_team_visuals()
 
 var last_hit: int = 0
 var last_weapon_hit: String = "Gun"
@@ -85,6 +87,10 @@ var is_reloading: bool = false
 var reload_time_left: float = 0.0
 var fire_cooldown: float = 0.0
 
+var visual: PlayerVisual3D = null
+var is_first_person_view: bool = false
+var _damage_flash_timer: float = 0.0
+var _damage_flash_color: Color = Color.WHITE
 var _held_model: Node3D = null
 var _weapon_kick: float = 0.0
 var _net_interp: NetInterpBuffer = NetInterpBuffer.new()
@@ -106,6 +112,14 @@ func _ready() -> void:
 	sync_pos = global_position
 	sync_rot = rotation_degrees
 	_net_interp.reset_to(global_position, rotation.y, sync_pitch)
+
+	if DisplayServer.get_name() != "headless":
+		visual = PlayerVisual3D.new()
+		visual.name = "Visual3D"
+		visual.position = Vector3(0.0, -1.0, 0.0)
+		add_child(visual)
+		if not Game.player_hurt.is_connected(_on_player_hurt_visual):
+			Game.player_hurt.connect(_on_player_hurt_visual)
 
 	_apply_team_visuals()
 
@@ -132,19 +146,45 @@ func _update_name_label() -> void:
 
 func _apply_team_visuals() -> void:
 	_update_name_label()
-	if DisplayServer.get_name() == "headless" or not has_node("MeshInstance3D"):
+	if DisplayServer.get_name() == "headless" or visual == null or not is_instance_valid(visual):
 		return
-	var mat := StandardMaterial3D.new()
-	if team_id == Game.Team.RED:
-		mat.albedo_color = Color(0.92, 0.16, 0.14)
-	elif team_id == Game.Team.BLUE:
-		mat.albedo_color = Color(0.14, 0.52, 0.96)
-	elif _is_locally_controlled_human():
-		mat.albedo_color = Color(0.22, 0.58, 0.95)
+	var profile := PlayerVisual3D.make_profile_for_peer(peer_id, team_id, _is_locally_controlled_human())
+	visual.apply_profile(profile)
+
+func set_body_visible(is_visible: bool) -> void:
+	if visual != null and is_instance_valid(visual):
+		visual.visible = is_visible
+
+func _on_player_hurt_visual(pid: int, _from: int, _damage: float, is_crit: bool) -> void:
+	if pid != peer_id or visual == null or not is_instance_valid(visual):
+		return
+	_damage_flash_timer = 0.14
+	_damage_flash_color = Color(1.0, 0.72, 0.18) if is_crit else Color(1.0, 0.25, 0.22)
+
+func _update_visual(delta: float) -> void:
+	if visual == null or not is_instance_valid(visual):
+		return
+	var horiz_spd := Vector2(velocity.x, velocity.z).length()
+	var grounded := is_on_floor() if can_local_simulate() else (absf(velocity.y) < 1.8 and not spawning)
+	var has_grip := (not dead and not in_vehicle and not is_first_person_view and weapon_mount != null and weapon_mount.visible)
+	var grip_world := weapon_mount.to_global(Vector3(0.0, -0.03, 0.06)) if has_grip else Vector3.ZERO
+	visual.animate(
+		delta,
+		horiz_spd,
+		grounded,
+		dead,
+		is_sliding,
+		spawning,
+		in_vehicle,
+		sync_pitch,
+		has_grip,
+		grip_world
+	)
+	if _damage_flash_timer > 0.0:
+		_damage_flash_timer = maxf(0.0, _damage_flash_timer - delta)
+		visual.set_modulate_color(_damage_flash_color)
 	else:
-		var hue := fmod(absf(float(peer_id) * 0.271828), 1.0)
-		mat.albedo_color = Color.from_hsv(hue, 0.72, 0.85)
-	$MeshInstance3D.material_override = mat
+		visual.set_modulate_color(Color.WHITE)
 
 func _is_locally_controlled_human() -> bool:
 	if peer_id < 0:
@@ -212,7 +252,7 @@ func _rebuild_held_weapon() -> void:
 func get_muzzle_global_position() -> Vector3:
 	if _held_model and is_instance_valid(_held_model) and _held_model.has_node("Muzzle"):
 		return _held_model.get_node("Muzzle").global_position
-	return global_position + Vector3.UP * 0.45 - global_transform.basis.z * 1.1
+	return global_position + Vector3.UP * 0.05 - global_transform.basis.z * 1.1
 
 func apply_weapon_kick(amount: float) -> void:
 	_weapon_kick = clampf(_weapon_kick + amount, 0.0, 0.45)
@@ -456,10 +496,7 @@ func attach_to_vehicle(v: Vehicle) -> void:
 	if weapon_mount != null:
 		weapon_mount.visible = false
 	var hide_body: bool = bool(v.spec.get("hide_driver", false))
-	if has_node("MeshInstance3D"):
-		$MeshInstance3D.visible = not hide_body
-	if has_node("Visor"):
-		$Visor.visible = not hide_body
+	set_body_visible(not hide_body)
 	global_position = v.get_seat_global_position()
 	sync_pos = global_position
 	if _is_locally_controlled_human():
@@ -474,10 +511,7 @@ func detach_from_vehicle(exit_pos: Vector3, exit_vel: Vector3 = Vector3.ZERO) ->
 	in_vehicle = false
 	if has_node("CollisionShape3D"):
 		$CollisionShape3D.set_deferred("disabled", false)
-	if has_node("MeshInstance3D"):
-		$MeshInstance3D.visible = true
-	if has_node("Visor"):
-		$Visor.visible = true
+	set_body_visible(not is_first_person_view)
 	global_position = exit_pos
 	sync_pos = exit_pos
 	velocity = exit_vel
@@ -507,6 +541,9 @@ func apply_authoritative_respawn(spawn_pos: Vector3, spawn_yaw: float = NAN, use
 	last_hit = 0
 	respawn_timer = 0.0
 	last_net_move_time = 0.0
+	_damage_flash_timer = 0.0
+	if visual != null and is_instance_valid(visual):
+		visual.reset_pose()
 	reset_mobility_state()
 	_init_starter_loadout()
 	_rebuild_held_weapon()
@@ -537,15 +574,13 @@ func _physics_process(delta: float) -> void:
 				weapon_mount.visible = false
 			var hide_body: bool = bool(current_vehicle.spec.get("hide_driver", false))
 			if not _is_locally_controlled_human():
-				if has_node("MeshInstance3D"):
-					$MeshInstance3D.visible = not hide_body
-				if has_node("Visor"):
-					$Visor.visible = not hide_body
+				set_body_visible(not hide_body)
 				rotation.y = current_vehicle.rotation.y
 			global_position = current_vehicle.get_seat_global_position()
 			sync_pos = global_position
 			sync_rot = rotation_degrees
 			scale = Vector3.ONE
+			_update_visual(delta)
 			return
 
 	$ChuteVisual.visible = spawning
@@ -553,7 +588,7 @@ func _physics_process(delta: float) -> void:
 		weapon_mount.visible = not dead
 		weapon_mount.rotation.x = sync_pitch
 		_weapon_kick = lerpf(_weapon_kick, 0.0, minf(delta * 14.0, 1.0))
-		weapon_mount.position = Vector3(0.42, 0.28, -0.35 + _weapon_kick)
+		weapon_mount.position = Vector3(0.36, 0.56, -0.38 + _weapon_kick) if is_first_person_view else Vector3(0.41, -0.02, -0.34 + _weapon_kick)
 		if equipped_weapon == WeaponDB.WeaponId.SAWBLADE_LAUNCHER and not dead:
 			spin_weapon_barrels(delta * 0.45)
 
@@ -612,6 +647,8 @@ func _physics_process(delta: float) -> void:
 			sync_pitch = float(sampled["pitch"])
 			sync_pos = global_position
 			sync_rot = rotation_degrees
+
+	_update_visual(delta)
 
 func hurt(damage: float, from: int = 1, weapon_name: String = "Gun", is_crit: bool = false) -> void:
 	if Game.is_match_authority():

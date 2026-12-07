@@ -91,6 +91,8 @@ func _physics_process(delta: float) -> void:
 
 	# Handle Killcam & Spectator camera while dead; restore normal camera on respawn
 	if player.dead:
+		player.is_first_person_view = false
+		player.set_body_visible(true)
 		_process_dead_camera(delta)
 		return
 	elif killcam_active or is_spectating or camera.top_level:
@@ -116,10 +118,8 @@ func _physics_process(delta: float) -> void:
 	camera.fov = lerpf(camera.fov, target_fov, minf(delta * 14.0, 1.0))
 	spring_arm.spring_length = lerpf(spring_arm.spring_length, target_len, minf(delta * 14.0, 1.0))
 	spring_arm.position.x = lerpf(spring_arm.position.x, target_x, minf(delta * 14.0, 1.0))
-	if player.has_node("MeshInstance3D"):
-		player.get_node("MeshInstance3D").visible = not is_first_person
-	if player.has_node("Visor"):
-		player.get_node("Visor").visible = not is_first_person
+	player.is_first_person_view = is_first_person
+	player.set_body_visible(not is_first_person)
 
 	# Hover labels & pickup check (E to pick up, debounced auto-pickup for health/ammo)
 	_prune_visible_items()
@@ -273,10 +273,8 @@ func _process_vehicle_control(delta: float) -> void:
 	camera_pivot.position.y = lerpf(camera_pivot.position.y, target_pivot_y, minf(delta * 10.0, 1.0))
 
 	var hide_body := is_first_person or bool(v.spec.get("hide_driver", false))
-	if player.has_node("MeshInstance3D"):
-		player.get_node("MeshInstance3D").visible = not hide_body
-	if player.has_node("Visor"):
-		player.get_node("Visor").visible = not hide_body
+	player.is_first_person_view = is_first_person
+	player.set_body_visible(not hide_body)
 
 	var aim_hit := _raycast_from_camera(360.0)
 	var aim_point: Vector3 = aim_hit["position"] if not aim_hit.is_empty() else (camera.global_position - camera.global_transform.basis.z * 360.0)
